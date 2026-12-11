@@ -8,7 +8,10 @@ services:
       POSTGRES_USER: centro
       POSTGRES_PASSWORD: ${DB_PASSWORD:-centro_dev_2026}
     ports:
-      - "5432:5432"
+      # Puerto del lado de Windows: 5433 por defecto, para no chocar con un PostgreSQL instalado en la máquina
+      # (suele ocupar el 5432). Configurable con DB_PUERTO_HOST. El backend tiene que apuntar al mismo puerto:
+      # DB_URL=jdbc:postgresql://localhost:5433/centro_conectado
+      - "${DB_PUERTO_HOST:-5433}:5432"
     volumes:
       # Volumen nuevo: la imagen anterior (postgres:16-alpine, musl) y esta (glibc) ordenan el texto distinto,
       # y reusar los datos podría dejar índices inconsistentes. El volumen viejo (centro_pgdata) queda intacto.

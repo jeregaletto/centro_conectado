@@ -57,19 +57,40 @@ app:
       solapamiento: 200
     recuperacion:
       # Similitud coseno mínima (0 a 1) para que un fragmento llegue al modelo. Si ninguno la alcanza, se responde
-      # "No encontré eso en los documentos del centro." sin llamar al modelo. Provisoria: se calibra con los evals.
-      umbral-similitud: ${ASISTENTE_UMBRAL_SIMILITUD:0.70}
+      # "No encontré eso en los documentos del centro." sin llamar al modelo. Es un primer filtro barato: el segundo
+      # es el modelo, que tiene que decir que lo encontró y citar un fragmento recibido.
+      # 0.60 medido el 2026-12-11 con gemini-embedding-001 (768 dims) y 17 preguntas reales: las respondibles
+      # dieron 0.642-0.802 (con 0.70 se perdían 4 de 9) y las sin respuesta 0.458-0.680. Se recalibra con los evals.
+      umbral-similitud: ${ASISTENTE_UMBRAL_SIMILITUD:0.60}
       # Candidatos por pregunta (top-k), ya filtrados por permisos en el SQL, antes de aplicar el umbral.
       top-k: ${ASISTENTE_TOP_K:5}
+    # Preguntas por usuario (en memoria, por instancia). Cuidan la cuota gratuita de Gemini, que es por proyecto.
+    limites:
+      por-minuto: ${ASISTENTE_LIMITE_POR_MINUTO:5}
+      por-dia: ${ASISTENTE_LIMITE_POR_DIA:50}
     gemini:
       # Solo desde el entorno (o backend/.env con el perfil postgres). Vacía = asistente deshabilitado.
       api-key: ${GEMINI_API_KEY:}
       url-base: ${GEMINI_URL_BASE:https://generativelanguage.googleapis.com/v1beta}
       modelo-embeddings: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+      # Redacta las respuestas. Los dos tienen nivel gratuito ("Free of charge" en la página de precios de Google,
+      # verificado el 2026-12-11). Si el principal falla por cuota, 5xx, timeout o respuesta inválida, se prueba el
+      # respaldo (vacío = sin respaldo). gemini-2.5-flash-lite no sirve de respaldo para proyectos nuevos: Google pide
+      # uso previo de modelos 2.5 para habilitarlo.
+      modelo-respuestas: ${GEMINI_MODELO:gemini-3.5-flash-lite}
+      modelo-respuestas-respaldo: ${GEMINI_MODELO_RESPALDO:gemini-3.1-flash-lite}
+      # Ingesta: timeout por llamada y, ante 429 (cuota) o 5xx, reintentos con espera exponencial (2 s, 4 s, 8 s...).
+      # Nunca infinitos: agotados, el documento queda en ERROR.
       timeout-segundos: ${GEMINI_TIMEOUT_SEGUNDOS:15}
-      # Ante 429 (cuota) o 5xx: reintentos con espera exponencial (2 s, 4 s, 8 s...). Nunca infinitos.
       reintentos: ${GEMINI_REINTENTOS:3}
       espera-inicial-ms: ${GEMINI_ESPERA_INICIAL_MS:2000}
+      # Preguntas al asistente: alguien está esperando. Menos reintentos y un plazo total por paso (vectorizar la
+      # pregunta, generar la respuesta con el principal y el respaldo). Agotado: 503 "no disponible".
+      consulta:
+        timeout-segundos: ${GEMINI_CONSULTA_TIMEOUT_SEGUNDOS:10}
+        reintentos: ${GEMINI_CONSULTA_REINTENTOS:1}
+        espera-inicial-ms: ${GEMINI_CONSULTA_ESPERA_INICIAL_MS:1000}
+        plazo-total-segundos: ${GEMINI_CONSULTA_PLAZO_SEGUNDOS:25}
 
 management:
   endpoints:
