@@ -8,9 +8,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Para los *IT: PostgreSQL 16 real con pgvector (la misma imagen del docker-compose) y embeddings falsos.
- * Ningún test llama a Gemini: el proveedor real queda reemplazado por {@link EmbeddingsDePrueba} (@Primary)
- * y, además, el perfil test apunta la URL de Gemini a un puerto cerrado de localhost.
+ * Para los *IT: PostgreSQL 16 real con pgvector (la misma imagen del docker-compose), embeddings y modelo falsos.
+ * Ningún test llama a Gemini: los proveedores reales quedan reemplazados por {@link EmbeddingsDePrueba} y
+ * {@link LlmDePrueba} (@Primary) y, además, el perfil test apunta la URL de Gemini a un puerto cerrado.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class AsistenteConPgvector {
@@ -30,5 +30,11 @@ public class AsistenteConPgvector {
     @Primary
     public EmbeddingsDePrueba embeddingsDePrueba() {
         return new EmbeddingsDePrueba();
+    }
+
+    @Bean
+    @Primary
+    public LlmDePrueba llmDePrueba() {
+        return new LlmDePrueba();
     }
 }

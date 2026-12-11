@@ -37,6 +37,7 @@ public record AppProperties(
             boolean indexarAlArrancar,
             boolean indexacionSincronica,
             Fragmentos fragmentos,
+            Recuperacion recuperacion,
             Gemini gemini) {
     }
 
@@ -48,6 +49,27 @@ public record AppProperties(
     }
 
     public record Fragmentos(int tamano, int solapamiento) {
+    }
+
+    /**
+     * Búsqueda del asistente: se traen los topK fragmentos más parecidos que el usuario puede ver y solo los que
+     * llegan al umbral de similitud coseno pasan al modelo. Si ninguno llega, no se llama al modelo.
+     * Un valor fuera de rango corta el arranque: mejor eso que un asistente que responde con cualquier cosa.
+     */
+    public record Recuperacion(double umbralSimilitud, int topK) {
+
+        public static final int TOP_K_MAXIMO = 20;
+
+        public Recuperacion {
+            if (Double.isNaN(umbralSimilitud) || umbralSimilitud < 0 || umbralSimilitud > 1) {
+                throw new IllegalArgumentException(
+                        "app.asistente.recuperacion.umbral-similitud tiene que estar entre 0 y 1: " + umbralSimilitud);
+            }
+            if (topK < 1 || topK > TOP_K_MAXIMO) {
+                throw new IllegalArgumentException(
+                        "app.asistente.recuperacion.top-k tiene que estar entre 1 y " + TOP_K_MAXIMO + ": " + topK);
+            }
+        }
     }
 
     /**

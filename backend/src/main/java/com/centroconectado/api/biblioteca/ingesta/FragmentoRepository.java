@@ -67,7 +67,7 @@ public class FragmentoRepository {
     }
 
     /** "[0.1,-0.2,...]": formato de entrada de pgvector. Float.toString no depende del locale (es_AR usa coma). */
-    static String literalVector(float[] v) {
+    public static String literalVector(float[] v) {
         StringBuilder sb = new StringBuilder(v.length * 12).append('[');
         for (int i = 0; i < v.length; i++) {
             if (i > 0) {

@@ -20,4 +20,10 @@ public class IaConfig {
         }
         return new GeminiEmbeddings(new GeminiHttp(gemini, json, Espera.real()), json, gemini.modeloEmbeddings());
     }
+
+    /** Todavía sin generación real: si la búsqueda encuentra contexto, el asistente responde 503. */
+    @Bean
+    public ProveedorLlm proveedorLlm() {
+        return new ProveedorLlmNoConfigurado();
+    }
 }

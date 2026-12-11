@@ -55,6 +55,12 @@ app:
     fragmentos:
       tamano: 1000
       solapamiento: 200
+    recuperacion:
+      # Similitud coseno mínima (0 a 1) para que un fragmento llegue al modelo. Si ninguno la alcanza, se responde
+      # "No encontré eso en los documentos del centro." sin llamar al modelo. Provisoria: se calibra con los evals.
+      umbral-similitud: ${ASISTENTE_UMBRAL_SIMILITUD:0.70}
+      # Candidatos por pregunta (top-k), ya filtrados por permisos en el SQL, antes de aplicar el umbral.
+      top-k: ${ASISTENTE_TOP_K:5}
     gemini:
       # Solo desde el entorno (o backend/.env con el perfil postgres). Vacía = asistente deshabilitado.
       api-key: ${GEMINI_API_KEY:}
