@@ -54,10 +54,20 @@ public class BibliotecaService {
         this.clock = clock;
     }
 
+    /**
+     * Lo que el usuario puede ver (mismo predicado SQL que la búsqueda del asistente). Los filtros del pedido
+     * (categoría, sector, texto) solo achican ese conjunto: un sectorId ajeno no amplía nada.
+     */
     @Transactional(readOnly = true)
-    public List<DocumentoDto> listar(CategoriaDocumento categoria, Long sectorId, String q) {
+    public List<DocumentoDto> listar(UsuarioAutenticado usuario, CategoriaDocumento categoria, Long sectorId,
+                                     String q) {
+        AlcanceDocumentos alcance = AlcanceDocumentos.de(usuario, LocalDateTime.now(clock));
+        List<Long> visibles = repository.findIdsVisibles(alcance.ahora(), alcance.verTodo(), alcance.sectorId());
+        if (visibles.isEmpty()) {
+            return List.of();
+        }
         String texto = q == null ? null : q.trim().toLowerCase();
-        return repository.findVigentes(LocalDateTime.now(clock)).stream()
+        return repository.findConDetalle(visibles).stream()
                 .filter(d -> categoria == null || d.getCategoria() == categoria)
                 .filter(d -> sectorId == null || d.getSector() == null || d.getSector().getId().equals(sectorId))
                 .filter(d -> texto == null || texto.isEmpty()

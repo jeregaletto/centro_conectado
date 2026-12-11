@@ -14,12 +14,21 @@ import jakarta.persistence.LockModeType;
 
 public interface DocumentoRepository extends JpaRepository<Documento, Long> {
 
+    /**
+     * Ids de los documentos que puede ver el usuario: el mismo predicado SQL que usa la búsqueda del asistente
+     * ({@link AlcanceDocumentos#PREDICADO_SQL}), por eso es una consulta nativa.
+     */
+    @Query(value = "SELECT d.id FROM documentos d WHERE " + AlcanceDocumentos.PREDICADO_SQL, nativeQuery = true)
+    List<Long> findIdsVisibles(@Param("ahora") LocalDateTime ahora, @Param("verTodo") boolean verTodo,
+                               @Param("sectorId") Long sectorId);
+
+    /** Carga para mostrar (sector y autor en la misma consulta). No filtra: recibe ids ya autorizados. */
     @Query("""
-            select d from Documento d left join fetch d.sector s
-            where d.activo = true and d.vigenteHasta >= :ahora
+            select d from Documento d left join fetch d.sector join fetch d.publicadoPor
+            where d.id in :ids
             order by d.categoria, d.titulo
             """)
-    List<Documento> findVigentes(@Param("ahora") LocalDateTime ahora);
+    List<Documento> findConDetalle(@Param("ids") Collection<Long> ids);
 
     @Query("""
             select d from Documento d left join d.sector s

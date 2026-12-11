@@ -37,11 +37,13 @@ public class BibliotecaController {
         this.service = service;
     }
 
+    /** Solo lo que el usuario puede ver: lo general y lo de su sector (Dirección y Calidad, todo). */
     @GetMapping
     public List<DocumentoDto> listar(@RequestParam(required = false) CategoriaDocumento categoria,
                                      @RequestParam(required = false) Long sectorId,
-                                     @RequestParam(required = false) String q) {
-        return service.listar(categoria, sectorId, q);
+                                     @RequestParam(required = false) String q,
+                                     @AuthenticationPrincipal UsuarioAutenticado u) {
+        return service.listar(u, categoria, sectorId, q);
     }
 
     @GetMapping("/por-vencer")
