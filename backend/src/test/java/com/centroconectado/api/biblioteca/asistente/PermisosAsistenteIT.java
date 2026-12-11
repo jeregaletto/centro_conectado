@@ -43,6 +43,8 @@ import com.centroconectado.api.soporte.OraculoPermisos;
 import com.centroconectado.api.usuarios.SectorRepository;
 import com.centroconectado.api.usuarios.UsuarioRepository;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
  * Permisos de la búsqueda del asistente contra PostgreSQL + pgvector reales (embeddings y modelo falsos).
  * Lo que se prueba: el SQL solo devuelve fragmentos de documentos que el usuario puede ver, al modelo solo le llega
@@ -69,6 +71,9 @@ class PermisosAsistenteIT {
     @Autowired private LlmDePrueba llm;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private Clock clock;
+    @Autowired private LimiteConsultas limites;
+    @Autowired private DetectorDatosPersonales detector;
+    @Autowired private MeterRegistry metricas;
 
     @BeforeEach
     void indexarElSeed() {
@@ -187,8 +192,7 @@ class PermisosAsistenteIT {
     void alModeloSoloLeLlegaTextoQueElUsuarioPuedeVer() {
         List<Long> forzados = forzarIndiceViejo("Guardia de fin de semana 2025", "Manual del sistema de turnos anterior");
         // Umbral 0: todo el top-k llega al modelo, para revisar el contexto completo que recibiría.
-        AsistenteService sinUmbral = new AsistenteService(disponibilidad, embeddings, recuperador, llm, clock,
-                new AppProperties.Recuperacion(0.0, AppProperties.Recuperacion.TOP_K_MAXIMO));
+        AsistenteService sinUmbral = sinUmbral(AppProperties.Recuperacion.TOP_K_MAXIMO);
         LocalDateTime ahora = LocalDateTime.now(clock);
         try {
             for (String nombre : CanariosDemo.usuarios()) {
@@ -226,8 +230,7 @@ class PermisosAsistenteIT {
         Long ajeno = jdbc.queryForObject("SELECT id FROM documento_fragmentos WHERE texto LIKE ? ORDER BY id LIMIT 1",
                 Long.class, "%" + CanariosDemo.PRESTAMO_KIN + "%");
         llm.responderCon(contexto -> new RespuestaLlm(true, "Según " + CanariosDemo.PRESTAMO_KIN + "...", List.of(ajeno)));
-        AsistenteService sinUmbral = new AsistenteService(disponibilidad, embeddings, recuperador, llm, clock,
-                new AppProperties.Recuperacion(0.0, 5));
+        AsistenteService sinUmbral = sinUmbral(5);
 
         RespuestaAsistenteDto r = sinUmbral.consultar(usuario("enfermero"), "préstamo de equipos de rehabilitación");
 
@@ -262,6 +265,12 @@ class PermisosAsistenteIT {
     }
 
     // --- Ayudas ---
+
+    /** El mismo servicio con umbral 0: todo el top-k llega al modelo (para revisar el contexto completo). */
+    private AsistenteService sinUmbral(int topK) {
+        return new AsistenteService(disponibilidad, embeddings, recuperador, llm, limites, detector, metricas, clock,
+                new AppProperties.Recuperacion(0.0, topK));
+    }
 
     /** ¿Aparece el código en los 5 fragmentos más parecidos a él que el usuario puede ver? */
     private boolean encuentra(UsuarioAutenticado u, String codigo) {

@@ -1,11 +1,14 @@
 package com.centroconectado.api.biblioteca.asistente;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +19,8 @@ import com.centroconectado.api.biblioteca.AlcanceDocumentos;
 import com.centroconectado.api.biblioteca.dto.FuenteDto;
 import com.centroconectado.api.biblioteca.dto.RespuestaAsistenteDto;
 import com.centroconectado.api.common.exception.AsistenteNoDisponibleException;
+import com.centroconectado.api.common.exception.CampoInvalidoException;
+import com.centroconectado.api.common.exception.DemasiadosIntentosException;
 import com.centroconectado.api.config.AppProperties;
 import com.centroconectado.api.ia.ProveedorEmbeddings;
 import com.centroconectado.api.ia.ProveedorIaException;
@@ -23,8 +28,15 @@ import com.centroconectado.api.ia.ProveedorLlm;
 import com.centroconectado.api.ia.RespuestaLlm;
 import com.centroconectado.api.security.UsuarioAutenticado;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
- * Responde preguntas con los documentos que el usuario puede ver:
+ * Responde preguntas con los documentos que el usuario puede ver.
+ * <p>
+ * {@link #preguntar} es la puerta del endpoint, en este orden y antes de cualquier llamada externa:
+ * asistente habilitado (si no, 503) → límite por usuario (429) → sin datos de pacientes (400).
+ * <p>
+ * {@link #consultar} es el núcleo:
  * <ol>
  *   <li>vectoriza la pregunta;</li>
  *   <li>busca los top-k fragmentos con los permisos dentro del SQL ({@link RecuperadorFragmentos});</li>
@@ -34,6 +46,7 @@ import com.centroconectado.api.security.UsuarioAutenticado;
  *   <li>valida las citas: solo cuentan ids que el modelo recibió y las fuentes se arman desde la base. Sin una
  *       cita válida no hay respuesta.</li>
  * </ol>
+ * Logs y métricas solo con metadatos: nunca la pregunta, la respuesta ni el texto de los fragmentos.
  * Sin @Transactional a propósito: llama a Gemini y no debe retener una conexión mientras espera.
  */
 @Service
@@ -48,57 +61,108 @@ public class AsistenteService {
     private final ProveedorEmbeddings embeddings;
     private final RecuperadorFragmentos recuperador;
     private final ProveedorLlm llm;
+    private final LimiteConsultas limites;
+    private final DetectorDatosPersonales detector;
+    private final MeterRegistry metricas;
     private final Clock clock;
     private final AppProperties.Recuperacion recuperacion;
 
     @Autowired
     public AsistenteService(DisponibilidadAsistente disponibilidad, ProveedorEmbeddings embeddings,
-                            RecuperadorFragmentos recuperador, ProveedorLlm llm, Clock clock, AppProperties props) {
-        this(disponibilidad, embeddings, recuperador, llm, clock, props.asistente().recuperacion());
+                            RecuperadorFragmentos recuperador, ProveedorLlm llm, LimiteConsultas limites,
+                            DetectorDatosPersonales detector, MeterRegistry metricas, Clock clock,
+                            AppProperties props) {
+        this(disponibilidad, embeddings, recuperador, llm, limites, detector, metricas, clock,
+                props.asistente().recuperacion());
     }
 
     /** Para tests que necesitan otro umbral sin levantar otro contexto de Spring. */
     AsistenteService(DisponibilidadAsistente disponibilidad, ProveedorEmbeddings embeddings,
-                     RecuperadorFragmentos recuperador, ProveedorLlm llm, Clock clock,
+                     RecuperadorFragmentos recuperador, ProveedorLlm llm, LimiteConsultas limites,
+                     DetectorDatosPersonales detector, MeterRegistry metricas, Clock clock,
                      AppProperties.Recuperacion recuperacion) {
         this.disponibilidad = disponibilidad;
         this.embeddings = embeddings;
         this.recuperador = recuperador;
         this.llm = llm;
+        this.limites = limites;
+        this.detector = detector;
+        this.metricas = metricas;
         this.clock = clock;
         this.recuperacion = Objects.requireNonNull(recuperacion, "recuperacion");
     }
 
+    /** La pregunta que llega por el endpoint (ya validada: no vacía, hasta 500 caracteres). */
+    public RespuestaAsistenteDto preguntar(UsuarioAutenticado usuario, String pregunta) {
+        if (!disponibilidad.habilitado()) {
+            contar("NO_DISPONIBLE");
+            throw new AsistenteNoDisponibleException();
+        }
+        try {
+            limites.registrar(usuario.id());
+        } catch (DemasiadosIntentosException e) {
+            contar("LIMITE");
+            log.info("Pregunta rechazada por límite: usuario={}", usuario.id());
+            throw e;
+        }
+        Optional<DetectorDatosPersonales.Tipo> dato = detector.detectar(pregunta);
+        if (dato.isPresent()) {
+            contar("DATOS_PERSONALES");
+            log.info("Pregunta rechazada antes de salir del servidor: usuario={} motivo=DATOS_PERSONALES tipo={} caracteres={}",
+                    usuario.id(), dato.get(), pregunta.length());
+            throw new CampoInvalidoException("pregunta", DetectorDatosPersonales.MENSAJE);
+        }
+        return consultar(usuario, pregunta.strip());
+    }
+
+    /** Núcleo de la consulta, sin límites ni detector (los aplica {@link #preguntar}). */
     public RespuestaAsistenteDto consultar(UsuarioAutenticado usuario, String pregunta) {
         if (!disponibilidad.habilitado()) {
             throw new AsistenteNoDisponibleException();
         }
+        long inicio = System.nanoTime();
+        Traza traza = new Traza();
         try {
-            List<FragmentoRecuperado> contexto = recuperarContexto(usuario, pregunta);
-            if (contexto.isEmpty()) {
-                return RespuestaAsistenteDto.sinRespuesta(SIN_RESPUESTA);
-            }
-            RespuestaLlm respuesta = llm.responder(pregunta,
-                    contexto.stream().map(FragmentoRecuperado::comoContexto).toList());
-            return conCitasValidas(respuesta, contexto);
+            RespuestaAsistenteDto respuesta = resolver(usuario, pregunta, traza);
+            registrar(usuario, pregunta, traza, inicio);
+            return respuesta;
         } catch (ProveedorIaException e) {
-            // Solo metadatos: ni la pregunta ni la key.
+            traza.resultado = "PROVEEDOR_" + e.getMotivo();
+            registrar(usuario, pregunta, traza, inicio);
             log.warn("Asistente sin proveedor: motivo={} status={} intentos={} causa={}",
                     e.getMotivo(), e.getStatusHttp(), e.getIntentos(), e.getCausa());
             throw new AsistenteNoDisponibleException();
         }
     }
 
-    /**
-     * Top-k de lo que el usuario puede ver y, de eso, solo lo que llega al umbral (inclusive). El alcance sale del
-     * usuario autenticado; la pregunta no tiene forma de cambiarlo.
-     */
-    List<FragmentoRecuperado> recuperarContexto(UsuarioAutenticado usuario, String pregunta) {
+    private RespuestaAsistenteDto resolver(UsuarioAutenticado usuario, String pregunta, Traza traza) {
         float[] consulta = embeddings.vectorizarConsulta(pregunta);
         AlcanceDocumentos alcance = AlcanceDocumentos.de(usuario, LocalDateTime.now(clock));
-        return recuperador.buscar(consulta, alcance, embeddings.modelo(), recuperacion.topK()).stream()
-                .filter(f -> f.similitud() >= recuperacion.umbralSimilitud())
-                .toList();
+        List<FragmentoRecuperado> candidatos = recuperador.buscar(consulta, alcance, embeddings.modelo(),
+                recuperacion.topK());
+        List<FragmentoRecuperado> contexto = sobreElUmbral(candidatos);
+        traza.candidatos = candidatos;
+        traza.sobreUmbral = contexto.size();
+        if (contexto.isEmpty()) {
+            traza.resultado = "SIN_CONTEXTO";
+            return RespuestaAsistenteDto.sinRespuesta(SIN_RESPUESTA);
+        }
+        RespuestaLlm respuesta = llm.responder(pregunta,
+                contexto.stream().map(FragmentoRecuperado::comoContexto).toList());
+        traza.modelo = respuesta.modelo();
+        traza.tokensEntrada = respuesta.tokensEntrada();
+        traza.tokensSalida = respuesta.tokensSalida();
+        RespuestaAsistenteDto dto = conCitasValidas(respuesta, contexto);
+        traza.fuentes = dto.fuentes().size();
+        traza.resultado = dto.encontrado() ? "RESPONDIDA"
+                : respuesta.encontrado() && respuesta.respuesta() != null && !respuesta.respuesta().isBlank()
+                        ? "SIN_CITA_VALIDA" : "NO_ENCONTRADA";
+        return dto;
+    }
+
+    /** De los candidatos (ya filtrados por permisos), solo los que llegan al umbral, inclusive. */
+    List<FragmentoRecuperado> sobreElUmbral(List<FragmentoRecuperado> candidatos) {
+        return candidatos.stream().filter(f -> f.similitud() >= recuperacion.umbralSimilitud()).toList();
     }
 
     /**
@@ -123,5 +187,49 @@ public class AsistenteService {
             return RespuestaAsistenteDto.sinRespuesta(SIN_RESPUESTA);
         }
         return new RespuestaAsistenteDto(true, respuesta.respuesta().strip(), fuentes);
+    }
+
+    /** Una línea de log y las métricas de cada consulta. Solo números, códigos e ids internos. */
+    private void registrar(UsuarioAutenticado usuario, String pregunta, Traza traza, long inicio) {
+        Duration duracion = Duration.ofNanos(System.nanoTime() - inicio);
+        log.info("Consulta al asistente: usuario={} sector={} caracteres={} resultado={} candidatos={} sobreUmbral={} "
+                        + "umbral={} similitudes={} documentos={} modelo={} tokensEntrada={} tokensSalida={} fuentes={} ms={}",
+                usuario.id(), usuario.sectorId(), pregunta.length(), traza.resultado, traza.candidatos.size(),
+                traza.sobreUmbral, recuperacion.umbralSimilitud(), traza.similitudes(), traza.documentos(),
+                traza.modelo == null ? "-" : traza.modelo, traza.tokensEntrada, traza.tokensSalida, traza.fuentes,
+                duracion.toMillis());
+        contar(traza.resultado);
+        metricas.timer("asistente.duracion", "resultado", traza.resultado).record(duracion);
+        if (traza.modelo != null) {
+            metricas.counter("asistente.tokens", "tipo", "entrada", "modelo", traza.modelo).increment(traza.tokensEntrada);
+            metricas.counter("asistente.tokens", "tipo", "salida", "modelo", traza.modelo).increment(traza.tokensSalida);
+        }
+    }
+
+    private void contar(String resultado) {
+        metricas.counter("asistente.consultas", "resultado", resultado).increment();
+    }
+
+    /** Metadatos de una consulta para el log: nada de texto. */
+    private static final class Traza {
+        private List<FragmentoRecuperado> candidatos = List.of();
+        private int sobreUmbral;
+        private String resultado = "ERROR";
+        private String modelo;
+        private int tokensEntrada;
+        private int tokensSalida;
+        private int fuentes;
+
+        private String similitudes() {
+            return candidatos.stream()
+                    .map(f -> String.format(Locale.ROOT, "%.3f", f.similitud()))
+                    .toList()
+                    .toString();
+        }
+
+        /** Id de documento de cada candidato, en el mismo orden que las similitudes (para medir el umbral). */
+        private String documentos() {
+            return candidatos.stream().map(FragmentoRecuperado::documentoId).toList().toString();
+        }
     }
 }

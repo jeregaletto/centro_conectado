@@ -179,6 +179,37 @@ class GeminiEmbeddingsTest {
     }
 
     @Test
+    void elCodigoDeEstadoDeGoogleQuedaComoCausaPeroNuncaElMensaje() {
+        responder(429, "{\"error\":{\"code\":429,\"message\":\"Quota exceeded secreto-del-pedido\",\"status\":\"RESOURCE_EXHAUSTED\"}}");
+
+        assertThatThrownBy(() -> cliente(0).vectorizarConsulta("hola"))
+                .isInstanceOfSatisfying(ProveedorIaException.class, e -> {
+                    assertThat(e.getMotivo()).isEqualTo(Motivo.LIMITE_CUOTA);
+                    assertThat(e.getCausa()).isEqualTo("RESOURCE_EXHAUSTED");
+                    assertThat(e.getMessage()).doesNotContain("secreto-del-pedido");
+                });
+    }
+
+    @Test
+    void unaPreguntaNoEsperaMasAllaDeSuPlazoAunqueQuedenReintentos() {
+        responder(429, "{}");
+        AppProperties.Gemini config = new AppProperties.Gemini(KEY, url(), MODELO, "modelo-respuestas", "", 5, 3, 2000, null);
+        GeminiHttp http = new GeminiHttp(config, json, esperas::add);
+        // Pregunta: 3 intentos con 5 s de espera, pero solo 3 s de plazo total.
+        GeminiHttp.Politica politica = new GeminiHttp.Politica(3, Duration.ofSeconds(5), Duration.ofSeconds(5), null);
+        GeminiEmbeddings cliente = new GeminiEmbeddings(http, json, MODELO, politica, Duration.ofSeconds(3),
+                java.time.Clock.systemUTC());
+
+        assertThatThrownBy(() -> cliente.vectorizarConsulta("hola"))
+                .isInstanceOfSatisfying(ProveedorIaException.class, e -> {
+                    assertThat(e.getMotivo()).isEqualTo(Motivo.LIMITE_CUOTA);
+                    assertThat(e.getIntentos()).isEqualTo(1);
+                });
+        assertThat(esperas).as("esperar 5 s ya pasaba el plazo").isEmpty();
+        assertThat(pedidos).hasSize(1);
+    }
+
+    @Test
     void rechazaUnaRespuestaConOtraDimension() {
         responder(200, "{\"embeddings\":[{\"values\":[0.1,0.2,0.3]}]}");
 
@@ -222,7 +253,7 @@ class GeminiEmbeddingsTest {
             });
             atender.start();
             String https = "https://127.0.0.1:" + falso.getLocalPort() + "/v1beta";
-            AppProperties.Gemini config = new AppProperties.Gemini(KEY, https, MODELO, 5, 3, 2000);
+            AppProperties.Gemini config = new AppProperties.Gemini(KEY, https, MODELO, "modelo-respuestas", "", 5, 3, 2000, null);
             GeminiEmbeddings cliente = new GeminiEmbeddings(new GeminiHttp(config, json, esperas::add), json, MODELO);
 
             assertThatThrownBy(() -> cliente.vectorizarConsulta("hola"))
@@ -239,7 +270,7 @@ class GeminiEmbeddingsTest {
 
     @Test
     void sinKeyNoTocaLaRed() {
-        AppProperties.Gemini sinKey = new AppProperties.Gemini("", url(), MODELO, 5, 3, 2000);
+        AppProperties.Gemini sinKey = new AppProperties.Gemini("", url(), MODELO, "modelo-respuestas", "", 5, 3, 2000, null);
         GeminiEmbeddings cliente = new GeminiEmbeddings(new GeminiHttp(sinKey, json, esperas::add), json, MODELO);
 
         assertThatThrownBy(() -> cliente.vectorizarConsulta("hola"))
@@ -261,7 +292,7 @@ class GeminiEmbeddingsTest {
     }
 
     private GeminiEmbeddings cliente(int reintentos, int timeoutSegundos) {
-        AppProperties.Gemini config = new AppProperties.Gemini(KEY, url(), MODELO, timeoutSegundos, reintentos, 2000);
+        AppProperties.Gemini config = new AppProperties.Gemini(KEY, url(), MODELO, "modelo-respuestas", "", timeoutSegundos, reintentos, 2000, null);
         return new GeminiEmbeddings(new GeminiHttp(config, json, esperas::add), json, MODELO);
     }
 

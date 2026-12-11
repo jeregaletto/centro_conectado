@@ -15,6 +15,8 @@ import com.centroconectado.api.biblioteca.AlcanceDocumentos;
 import com.centroconectado.api.biblioteca.dto.FuenteDto;
 import com.centroconectado.api.biblioteca.dto.RespuestaAsistenteDto;
 import com.centroconectado.api.common.exception.AsistenteNoDisponibleException;
+import com.centroconectado.api.common.exception.CampoInvalidoException;
+import com.centroconectado.api.common.exception.DemasiadosIntentosException;
 import com.centroconectado.api.config.AppProperties;
 import com.centroconectado.api.config.AppProperties.AlmacenVectorial;
 import com.centroconectado.api.ia.FragmentoDeContexto;
@@ -26,7 +28,12 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.soporte.LlmDePrueba;
 import com.centroconectado.api.usuarios.Rol;
 
-/** Umbral, validación de citas y alcance, sin base ni red (la búsqueda real se prueba en PermisosAsistenteIT). */
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+/**
+ * Barreras de entrada, umbral, validación de citas y alcance, sin base ni red (la búsqueda real se prueba en
+ * PermisosAsistenteIT y el endpoint en AsistenteEndpointIT).
+ */
 class AsistenteServiceTest {
 
     private static final ZoneId ZONA = ZoneId.of("America/Argentina/Buenos_Aires");
@@ -38,9 +45,72 @@ class AsistenteServiceTest {
     private static final UsuarioAutenticado COMUNICACION = new UsuarioAutenticado(2L, "comunicacion", Rol.COMUNICACION, 2L);
     private static final UsuarioAutenticado DIRECCION = new UsuarioAutenticado(1L, "direccion", Rol.DIRECCION, 1L);
 
+    private static final int POR_MINUTO = 5;
+
     private final EmbeddingsContados embeddings = new EmbeddingsContados();
     private final RecuperadorFijo recuperador = new RecuperadorFijo();
     private final LlmDePrueba llm = new LlmDePrueba();
+    private final SimpleMeterRegistry metricas = new SimpleMeterRegistry();
+
+    // --- preguntar(): las barreras antes de salir del servidor ---
+
+    @Test
+    void unaPreguntaConDatosDePacienteSeRechazaEnSuCampoSinNingunaLlamadaExterna() {
+        AsistenteService servicio = servicio(0.70, 5);
+
+        assertThatThrownBy(() -> servicio.preguntar(ENFERMERO, "¿Qué hago con el paciente García, DNI 30.123.456?"))
+                .isInstanceOfSatisfying(CampoInvalidoException.class, e -> assertThat(e.getCampos())
+                        .containsEntry("pregunta", DetectorDatosPersonales.MENSAJE));
+        assertThat(embeddings.llamadas).isZero();
+        assertThat(recuperador.alcances).isEmpty();
+        assertThat(llm.llamadas()).isEmpty();
+        assertThat(contadas("DATOS_PERSONALES")).isEqualTo(1);
+    }
+
+    @Test
+    void pasadoElLimitePorMinutoResponde429SinVectorizar() {
+        AsistenteService servicio = servicio(0.70, 5);
+        for (int i = 0; i < POR_MINUTO; i++) {
+            servicio.preguntar(ENFERMERO, "pregunta " + i);
+        }
+
+        assertThatThrownBy(() -> servicio.preguntar(ENFERMERO, "una más"))
+                .isInstanceOf(DemasiadosIntentosException.class)
+                .hasMessageContaining("Esperá un minuto");
+        assertThat(embeddings.llamadas).isEqualTo(POR_MINUTO);
+        assertThat(contadas("LIMITE")).isEqualTo(1);
+        assertThat(contadas("SIN_CONTEXTO")).isEqualTo(POR_MINUTO);
+
+        // El límite es por usuario: otro puede seguir preguntando.
+        servicio.preguntar(REFERENTE, "pregunta");
+        assertThat(embeddings.llamadas).isEqualTo(POR_MINUTO + 1);
+    }
+
+    @Test
+    void deshabilitadoNiSiquieraGastaElLimite() {
+        AsistenteService servicio = servicio(false, 0.70, 5);
+        for (int i = 0; i < POR_MINUTO + 2; i++) {
+            assertThatThrownBy(() -> servicio.preguntar(ENFERMERO, "pregunta"))
+                    .isInstanceOf(AsistenteNoDisponibleException.class);
+        }
+        assertThat(contadas("NO_DISPONIBLE")).isEqualTo(POR_MINUTO + 2);
+        assertThat(contadas("LIMITE")).isZero();
+    }
+
+    @Test
+    void laPreguntaLlegaAlModeloSinEspaciosDeMasYQuedaRegistradoElResultado() {
+        recuperador.devolver(fragmento(1, 0.9));
+        llm.responderCon(contexto -> new RespuestaLlm(true, "Sí.", List.of(1L), "modelo-x", 1200, 80));
+
+        servicio(0.70, 5).preguntar(ENFERMERO, "   ¿Dónde está el carro de paro?   ");
+
+        assertThat(llm.llamadas().get(0).pregunta()).isEqualTo("¿Dónde está el carro de paro?");
+        assertThat(contadas("RESPONDIDA")).isEqualTo(1);
+        assertThat(metricas.counter("asistente.tokens", "tipo", "entrada", "modelo", "modelo-x").count()).isEqualTo(1200);
+        assertThat(metricas.counter("asistente.tokens", "tipo", "salida", "modelo", "modelo-x").count()).isEqualTo(80);
+    }
+
+    // --- consultar(): umbral, citas, alcance y fallas ---
 
     @Test
     void siNadaLlegaAlUmbralRespondeNoEncontreSinLlamarAlModelo() {
@@ -170,11 +240,17 @@ class AsistenteServiceTest {
 
     private AsistenteService servicio(boolean habilitado, double umbral, int topK) {
         AppProperties.Gemini gemini = new AppProperties.Gemini(habilitado ? "clave-de-prueba-no-real" : "",
-                "http://127.0.0.1:9", EmbeddingsContados.MODELO, 1, 0, 1);
+                "http://127.0.0.1:9", EmbeddingsContados.MODELO, "modelo-respuestas", "", 1, 0, 1, null);
         AppProperties.Asistente asistente = new AppProperties.Asistente(AlmacenVectorial.PGVECTOR, false, false, true,
-                new AppProperties.Fragmentos(1000, 200), new AppProperties.Recuperacion(umbral, topK), gemini);
+                new AppProperties.Fragmentos(1000, 200), new AppProperties.Recuperacion(umbral, topK),
+                new AppProperties.Limites(POR_MINUTO, 50), gemini);
         AppProperties props = new AppProperties(null, false, null, null, null, null, null, asistente);
-        return new AsistenteService(new DisponibilidadAsistente(props), embeddings, recuperador, llm, CLOCK, props);
+        return new AsistenteService(new DisponibilidadAsistente(props), embeddings, recuperador, llm,
+                new LimiteConsultas(props, CLOCK), new DetectorDatosPersonales(), metricas, CLOCK, props);
+    }
+
+    private double contadas(String resultado) {
+        return metricas.counter("asistente.consultas", "resultado", resultado).count();
     }
 
     private static FragmentoRecuperado fragmento(long id, double similitud) {

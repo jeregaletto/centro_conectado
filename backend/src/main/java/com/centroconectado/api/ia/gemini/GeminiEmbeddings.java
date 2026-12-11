@@ -1,5 +1,7 @@
 package com.centroconectado.api.ia.gemini;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -17,7 +19,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * <ul>
  *   <li>Ingesta por lote con batchEmbedContents (hasta {@value #MAX_POR_LOTE} textos por llamada) y tarea
  *       RETRIEVAL_DOCUMENT con el título del documento, que mejora la calidad para búsqueda.</li>
- *   <li>Consulta con embedContent y tarea RETRIEVAL_QUERY.</li>
+ *   <li>Consulta con embedContent y tarea RETRIEVAL_QUERY, con su propia política: menos reintentos y plazo
+ *       total, porque alguien está esperando la respuesta.</li>
  *   <li>Por debajo de 3072 dimensiones gemini-embedding-001 no normaliza: se normaliza acá (norma L2 = 1),
  *       así la distancia coseno de pgvector y el producto interno coinciden.</li>
  * </ul>
@@ -30,14 +33,30 @@ public class GeminiEmbeddings implements ProveedorEmbeddings {
     private final GeminiHttp http;
     private final ObjectMapper json;
     private final String modelo;
+    private final GeminiHttp.Politica politicaConsulta;
+    private final Duration plazoConsulta;
+    private final Clock reloj;
 
+    /** Pregunta y documentos con la misma política (la general). */
     public GeminiEmbeddings(GeminiHttp http, ObjectMapper json, String modelo) {
+        this(http, json, modelo, null, null, Clock.systemUTC());
+    }
+
+    /**
+     * @param politicaConsulta reintentos y timeout para vectorizar una pregunta (null = la política general)
+     * @param plazoConsulta    tiempo máximo para vectorizar una pregunta, reintentos incluidos (null = sin plazo)
+     */
+    public GeminiEmbeddings(GeminiHttp http, ObjectMapper json, String modelo, GeminiHttp.Politica politicaConsulta,
+                            Duration plazoConsulta, Clock reloj) {
         if (modelo == null || !MODELO_VALIDO.matcher(modelo).matches()) {
             throw new IllegalArgumentException("Nombre de modelo de embeddings inválido: " + modelo);
         }
         this.http = http;
         this.json = json;
         this.modelo = modelo;
+        this.politicaConsulta = politicaConsulta;
+        this.plazoConsulta = plazoConsulta;
+        this.reloj = reloj;
     }
 
     @Override
@@ -73,7 +92,9 @@ public class GeminiEmbeddings implements ProveedorEmbeddings {
 
     @Override
     public float[] vectorizarConsulta(String texto) {
-        JsonNode res = http.post("/models/" + modelo + ":embedContent", pedido(texto, "RETRIEVAL_QUERY"));
+        GeminiHttp.Politica base = politicaConsulta == null ? http.politicaPorDefecto() : politicaConsulta;
+        GeminiHttp.Politica politica = plazoConsulta == null ? base : base.conLimite(reloj.instant().plus(plazoConsulta));
+        JsonNode res = http.post("/models/" + modelo + ":embedContent", pedido(texto, "RETRIEVAL_QUERY"), politica);
         return vector(res.path("embedding").path("values"));
     }
 
