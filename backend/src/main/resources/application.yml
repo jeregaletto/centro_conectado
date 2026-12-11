@@ -14,7 +14,8 @@ spring:
           time_zone: America/Argentina/Buenos_Aires
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # Comunes a los dos motores + las propias de cada uno (V3 usa pgvector en PostgreSQL; en H2 no hay vectores).
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   jackson:
     time-zone: America/Argentina/Buenos_Aires
     default-property-inclusion: always
@@ -42,6 +43,27 @@ app:
   login:
     max-intentos: 5
     bloqueo-minutos: 10
+  asistente:
+    # ninguno = asistente deshabilitado (H2). El perfil postgres lo pone en pgvector.
+    almacen: ninguno
+    # Indexar después del commit al cargar o cambiar el texto de un documento (asíncrono).
+    indexar-al-guardar: true
+    # Al arrancar, indexar lo pendiente (por ejemplo, los documentos del seed).
+    indexar-al-arrancar: true
+    # Solo tests: indexa en el mismo hilo para que sean deterministas.
+    indexacion-sincronica: false
+    fragmentos:
+      tamano: 1000
+      solapamiento: 200
+    gemini:
+      # Solo desde el entorno (o backend/.env con el perfil postgres). Vacía = asistente deshabilitado.
+      api-key: ${GEMINI_API_KEY:}
+      url-base: ${GEMINI_URL_BASE:https://generativelanguage.googleapis.com/v1beta}
+      modelo-embeddings: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+      timeout-segundos: ${GEMINI_TIMEOUT_SEGUNDOS:15}
+      # Ante 429 (cuota) o 5xx: reintentos con espera exponencial (2 s, 4 s, 8 s...). Nunca infinitos.
+      reintentos: ${GEMINI_REINTENTOS:3}
+      espera-inicial-ms: ${GEMINI_ESPERA_INICIAL_MS:2000}
 
 management:
   endpoints:
@@ -68,10 +90,16 @@ spring:
   config:
     activate:
       on-profile: postgres
+    # Lee backend/.env (relativo a donde corre el backend) como properties: así GEMINI_API_KEY llega sin
+    # exportarla a mano. Solo en este perfil: ni dev (H2) ni los tests lo cargan.
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/centro_conectado}
     username: ${DB_USER:centro}
     password: ${DB_PASSWORD:centro_dev_2026}
+app:
+  asistente:
+    almacen: pgvector
 
 ---
 spring:
@@ -84,3 +112,11 @@ spring:
     password:
 app:
   seed: true
+  asistente:
+    indexar-al-arrancar: false
+    indexacion-sincronica: true
+    gemini:
+      # Los tests nunca usan la key real aunque esté exportada en la terminal: proveedores falsos y,
+      # por las dudas, una URL a la que no se puede llegar.
+      api-key: ""
+      url-base: http://127.0.0.1:9

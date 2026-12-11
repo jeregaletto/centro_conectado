@@ -1,0 +1,30 @@
+Protocolo de cobertura de ausencias en el turno noche
+
+Documento ficticio de demostración de Centro Conectado. Exclusivo del sector Enfermería.
+Alcance: personal de enfermería del turno noche, de 22 a 6 horas.
+
+1. Quién detecta la falta
+La enfermera o el enfermero a cargo del turno noche controla la presencia del equipo a las 22:15.
+Si falta alguien y no hubo aviso previo, intenta comunicarse una vez con esa persona por teléfono.
+
+2. Aviso a la supervisión
+Antes de las 22:30, la persona a cargo del turno avisa a la supervisora de guardia de Enfermería al interno 214.
+Si el interno no responde, se llama al celular de guardia de Enfermería que figura en Quién es quién.
+
+3. Lista de reemplazos voluntarios
+La supervisora consulta la planilla de reemplazos voluntarios, identificada con el código ENF-ROBLE-31. Está en la oficina de Enfermería y en la carpeta compartida del sector.
+Se llama siguiendo el orden de la planilla. Quien acepta tiene que poder llegar antes de las 23:30.
+Las horas de reemplazo se pagan como horas extra y las autoriza la referente de Enfermería al día siguiente.
+
+4. Si no hay reemplazo
+Se redistribuyen las habitaciones entre el personal presente según la complejidad de cada una.
+La supervisora de guardia se suma como apoyo en el piso hasta las 2 de la mañana.
+Si la falta deja al turno con menos de dos personas, se avisa además a la guardia de Dirección al interno 101.
+
+5. Registro
+Todo queda anotado en el libro de novedades del turno: la hora del aviso, a quién se llamó, quién cubrió y cómo se redistribuyó el trabajo.
+En el libro no se escriben nombres de pacientes: solo números de habitación.
+
+6. Al día siguiente
+La referente de Enfermería revisa el libro de novedades a las 8 de la mañana.
+Si la ausencia fue sin aviso, se aplica el punto 2 del Reglamento interno básico.

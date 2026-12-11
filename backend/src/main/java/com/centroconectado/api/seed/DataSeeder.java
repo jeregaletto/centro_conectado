@@ -1,5 +1,8 @@
 package com.centroconectado.api.seed;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -7,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -14,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +32,7 @@ import com.centroconectado.api.avisos.TipoAviso;
 import com.centroconectado.api.biblioteca.CategoriaDocumento;
 import com.centroconectado.api.biblioteca.Documento;
 import com.centroconectado.api.biblioteca.DocumentoRepository;
+import com.centroconectado.api.biblioteca.EstadoIndexacion;
 import com.centroconectado.api.buzon.MensajeBuzon;
 import com.centroconectado.api.buzon.MensajeBuzonRepository;
 import com.centroconectado.api.buzon.TipoMensaje;
@@ -205,13 +211,26 @@ public class DataSeeder implements ApplicationRunner {
                 "Las interconsultas tardan más de 3 días.", true, null, null, ahora.minusHours(2), ahora.minusHours(74)));
 
         // --- Biblioteca ---
+        // Documentos ficticios, sin datos de pacientes. Si hay un seed/biblioteca/<slug>.txt, ese es su texto
+        // para el asistente. Los de un solo sector, el vencido y el inactivo llevan un código único ("canario")
+        // que los tests usan para detectar fugas: nunca puede aparecer para quien no debe verlo.
         doc("Manual de inducción", "Todo lo que necesitás saber en tu primera semana.", CategoriaDocumento.MANUAL_INDUCCION, null, comunicacion, ahora, 120);
-        doc("Reglamento interno básico", "Horarios, licencias y uso de espacios.", CategoriaDocumento.REGLAMENTO, null, direccion, ahora, 120);
+        doc("Reglamento interno básico", "Horarios, licencias y uso de espacios.", CategoriaDocumento.REGLAMENTO, null, direccion, ahora, 120, "3.2");
         doc("Misión, visión y valores", null, CategoriaDocumento.INSTITUCIONAL, null, direccion, ahora, 120);
         doc("Kit de bienvenida", "Plano, contactos y primeros pasos.", CategoriaDocumento.KIT_BIENVENIDA, null, comunicacion, ahora, 120);
-        doc("Protocolo de higiene de manos", "Los 5 momentos.", CategoriaDocumento.PROTOCOLO, null, comunicacion, ahora, 2); // vence pronto: demo de "por vencer"
-        doc("Protocolo de residuos patogénicos", "Bolsa roja, manipulación y traslado.", CategoriaDocumento.PROTOCOLO, mae, refMae, ahora, 120);
-        doc("Protocolo de pase de guardia", "Estructura SBAR.", CategoriaDocumento.PROTOCOLO, enf, refEnf, ahora, 120);
+        doc("Protocolo de higiene de manos", "Los 5 momentos.", CategoriaDocumento.PROTOCOLO, null, comunicacion, ahora, 2, "2.0"); // vence pronto: demo de "por vencer"
+        doc("Plan de evacuación ante incendio", "Alarma, roles y punto de encuentro.", CategoriaDocumento.PROTOCOLO, null, direccion, ahora, 120, "1.4");
+        doc("Protocolo de residuos patogénicos", "Bolsa roja, manipulación y traslado.", CategoriaDocumento.PROTOCOLO, mae, refMae, ahora, 120, "4.0");
+        doc("Protocolo de pase de guardia", "Estructura SBAR.", CategoriaDocumento.PROTOCOLO, enf, refEnf, ahora, 120, "2.0");
+        doc("Protocolo de cobertura de ausencias en turno noche", "Qué hacer si falta personal de 22 a 6 h.", CategoriaDocumento.PROTOCOLO, enf, refEnf, ahora, 120, "1.1");
+        doc("Préstamo de equipos de rehabilitación", "Armario, registro y devolución.", CategoriaDocumento.PROTOCOLO, s.get("KIN"), refKin, ahora, 120);
+        doc("Circuito de admisión y turnos", "Recepción, sobreturnos y cierre de caja.", CategoriaDocumento.MANUAL_INDUCCION, s.get("ADM"), admin, ahora, 120, "1.3");
+        // Vencido hace 15 días: nadie, ni Dirección, debe recibir respuestas basadas en él.
+        Documento vencido = doc("Guardia de fin de semana 2025", "Esquema anterior.", CategoriaDocumento.PROTOCOLO, enf, refEnf, ahora, -15, "2025");
+        vencido.setPublicadoEn(ahora.minusDays(200));
+        // Dado de baja: tampoco.
+        doc("Manual del sistema de turnos anterior", "Reemplazado por el sistema actual.", CategoriaDocumento.MANUAL_INDUCCION, null, comunicacion, ahora, 120)
+                .setActivo(false);
 
         // --- A quién acudir ---
         aQuienAcudirRepository.save(new AQuienAcudir("Licencias y recibos de sueldo", "RR.HH. dentro de Administración", s.get("ADM"), admin, 1));
@@ -243,13 +262,36 @@ public class DataSeeder implements ApplicationRunner {
         return p;
     }
 
-    private void doc(String titulo, String descripcion, CategoriaDocumento categoria, Sector sector, Usuario autor,
-                     LocalDateTime ahora, int diasVigencia) {
+    private Documento doc(String titulo, String descripcion, CategoriaDocumento categoria, Sector sector, Usuario autor,
+                          LocalDateTime ahora, int diasVigencia) {
+        return doc(titulo, descripcion, categoria, sector, autor, ahora, diasVigencia, "1.0");
+    }
+
+    private Documento doc(String titulo, String descripcion, CategoriaDocumento categoria, Sector sector, Usuario autor,
+                          LocalDateTime ahora, int diasVigencia, String version) {
         String slug = Normalizer.normalize(titulo, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-");
-        documentoRepository.save(new Documento(titulo, descripcion, categoria, "/docs/" + slug + ".pdf", sector,
-                "1.0", autor, ahora.minusDays(10), ahora.plusDays(diasVigencia)));
+        Documento d = new Documento(titulo, descripcion, categoria, "/docs/" + slug + ".pdf", sector,
+                version, autor, ahora.minusDays(10), ahora.plusDays(diasVigencia));
+        // Queda PENDIENTE: lo indexa el asistente al arrancar (si está habilitado).
+        textoDeDemo(slug).ifPresent(texto -> {
+            d.setContenido(texto);
+            d.setIndexacion(EstadoIndexacion.PENDIENTE, null);
+        });
+        return documentoRepository.save(d);
+    }
+
+    private static Optional<String> textoDeDemo(String slug) {
+        ClassPathResource recurso = new ClassPathResource("seed/biblioteca/" + slug + ".txt");
+        if (!recurso.exists()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(recurso.getContentAsString(StandardCharsets.UTF_8).strip());
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer el texto de demo " + slug, e);
+        }
     }
 }

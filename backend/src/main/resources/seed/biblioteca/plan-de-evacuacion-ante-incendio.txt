@@ -1,0 +1,30 @@
+Plan de evacuación ante incendio
+
+Documento ficticio de demostración de Centro Conectado. Aplica a todo el personal y a todos los sectores.
+
+1. Cómo se da la alarma
+Quien detecta humo o fuego activa el pulsador rojo más cercano y avisa a la guardia de Dirección al interno 101.
+La alerta general se anuncia por altavoz con el mensaje "Código Rojo" y el piso afectado.
+Si hay fuego, se llama también a los bomberos al 100.
+
+2. Roles
+En cada piso hay un líder de evacuación: es el referente del sector o, fuera de su horario, quien esté a cargo del turno.
+El líder de evacuación ordena la salida, revisa baños, consultorios y depósitos, y es el último en salir del piso.
+Maestranza corta el gas desde la llave general de planta baja, si se puede hacer sin riesgo.
+
+3. Cómo se evacua
+No se usan los ascensores. Se baja por las escaleras, caminando, sin correr, del lado derecho.
+Primero salen las personas que pueden caminar solas, después las que necesitan ayuda y por último quienes necesitan traslado en silla de ruedas o camilla.
+Las puertas se cierran al salir, sin llave, para frenar el humo.
+
+4. Punto de encuentro
+El punto de encuentro es el playón del estacionamiento, junto al portón de proveedores.
+Ahí cada líder de evacuación cuenta a las personas de su piso con la planilla del turno e informa el resultado a Dirección.
+Nadie vuelve a entrar hasta que Dirección o los bomberos lo autoricen.
+
+5. Matafuegos
+Hay matafuegos tipo ABC al lado de cada escalera y en la cocina. Para usarlo: sacar el precinto, apuntar a la base del fuego, apretar la palanca y mover el chorro de lado a lado.
+Si el fuego no se apaga en unos segundos, se abandona el lugar y se cierra la puerta.
+
+6. Simulacros
+Se hace un simulacro de evacuación dos veces por año, en abril y en octubre. Participa todo el personal presente.

@@ -60,6 +60,17 @@ public class Documento {
     @Column(nullable = false)
     private boolean activo = true;
 
+    /** Texto plano del documento: fuente de los fragmentos del asistente. Null = sin texto cargado. */
+    @Column(name = "contenido")
+    private String contenido;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "indexacion_estado", nullable = false, length = 20)
+    private EstadoIndexacion indexacionEstado = EstadoIndexacion.SIN_CONTENIDO;
+
+    @Column(name = "indexado_en")
+    private LocalDateTime indexadoEn;
+
     protected Documento() {
     }
 
@@ -96,4 +107,19 @@ public class Documento {
     public void setVigenteHasta(LocalDateTime vigenteHasta) { this.vigenteHasta = vigenteHasta; }
     public boolean isActivo() { return activo; }
     public void setActivo(boolean activo) { this.activo = activo; }
+    public String getContenido() { return contenido; }
+    public void setContenido(String contenido) { this.contenido = contenido; }
+    public boolean tieneContenido() { return contenido != null && !contenido.isBlank(); }
+    public EstadoIndexacion getIndexacionEstado() { return indexacionEstado; }
+    public LocalDateTime getIndexadoEn() { return indexadoEn; }
+
+    public void setIndexacion(EstadoIndexacion estado, LocalDateTime en) {
+        this.indexacionEstado = estado;
+        this.indexadoEn = en;
+    }
+
+    /** Lo que puede usar el asistente: activo y vigente. El sector se controla aparte, en la consulta SQL. */
+    public boolean esVisibleEn(LocalDateTime momento) {
+        return activo && !vigenteHasta.isBefore(momento);
+    }
 }

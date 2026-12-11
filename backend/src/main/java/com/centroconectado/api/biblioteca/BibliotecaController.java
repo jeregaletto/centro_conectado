@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.centroconectado.api.biblioteca.dto.ContenidoDto;
 import com.centroconectado.api.biblioteca.dto.DocumentoDto;
+import com.centroconectado.api.biblioteca.dto.GuardarContenidoRequest;
 import com.centroconectado.api.biblioteca.dto.GuardarDocumentoRequest;
 import com.centroconectado.api.common.dto.RenovarRequest;
 import com.centroconectado.api.security.UsuarioAutenticado;
@@ -73,5 +75,26 @@ public class BibliotecaController {
     @PreAuthorize(GESTIONA)
     public void eliminar(@PathVariable Long id) {
         service.eliminar(id);
+    }
+
+    /** Texto del documento que usa el asistente, con el estado de su índice. */
+    @GetMapping("/{id}/contenido")
+    @PreAuthorize(GESTIONA)
+    public ContenidoDto contenido(@PathVariable Long id) {
+        return service.contenido(id);
+    }
+
+    /** Carga o reemplaza el texto (pegado). Vacío = quitarlo. Se indexa después de guardar. */
+    @PutMapping("/{id}/contenido")
+    @PreAuthorize(GESTIONA)
+    public ContenidoDto guardarContenido(@PathVariable Long id, @Valid @RequestBody GuardarContenidoRequest request) {
+        return service.guardarContenido(id, request.texto());
+    }
+
+    /** Reindexa en el momento (por ejemplo, después de un ERROR por cuota agotada). */
+    @PostMapping("/{id}/contenido/reindexar")
+    @PreAuthorize(GESTIONA)
+    public ContenidoDto reindexar(@PathVariable Long id) {
+        return service.reindexar(id);
     }
 }
