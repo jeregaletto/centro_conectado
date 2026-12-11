@@ -12,7 +12,8 @@ public record AppProperties(
         Cors cors,
         Buzon buzon,
         Contenido contenido,
-        Login login) {
+        Login login,
+        Asistente asistente) {
 
     public record Jwt(String secret, int expiracionHoras) {
     }
@@ -27,5 +28,65 @@ public record AppProperties(
     }
 
     public record Login(int maxIntentos, int bloqueoMinutos) {
+    }
+
+    /** Asistente de la Biblioteca (RAG). */
+    public record Asistente(
+            AlmacenVectorial almacen,
+            boolean indexarAlGuardar,
+            boolean indexarAlArrancar,
+            boolean indexacionSincronica,
+            Fragmentos fragmentos,
+            Gemini gemini) {
+    }
+
+    public enum AlmacenVectorial {
+        /** Sin vectores (H2): el asistente queda deshabilitado. */
+        NINGUNO,
+        /** PostgreSQL con la extensión pgvector. */
+        PGVECTOR
+    }
+
+    public record Fragmentos(int tamano, int solapamiento) {
+    }
+
+    /**
+     * Configuración de Gemini. La key llega solo desde el entorno (GEMINI_API_KEY) y nunca se imprime:
+     * {@link #toString()} la enmascara, porque un record imprime todos sus campos.
+     */
+    public record Gemini(
+            String apiKey,
+            String urlBase,
+            String modeloEmbeddings,
+            int timeoutSegundos,
+            int reintentos,
+            long esperaInicialMs) {
+
+        public Gemini {
+            apiKey = normalizarKey(apiKey);
+        }
+
+        public boolean tieneApiKey() {
+            return !apiKey.isEmpty();
+        }
+
+        @Override
+        public String toString() {
+            return "Gemini[apiKey=" + (tieneApiKey() ? "***" : "(vacía)") + ", urlBase=" + urlBase
+                    + ", modeloEmbeddings=" + modeloEmbeddings + ", timeoutSegundos=" + timeoutSegundos
+                    + ", reintentos=" + reintentos + ", esperaInicialMs=" + esperaInicialMs + "]";
+        }
+
+        /** Tolera espacios y comillas alrededor (un .env escrito como GEMINI_API_KEY="..."). */
+        static String normalizarKey(String key) {
+            if (key == null) {
+                return "";
+            }
+            String k = key.strip();
+            if (k.length() >= 2 && (k.startsWith("\"") && k.endsWith("\"") || k.startsWith("'") && k.endsWith("'"))) {
+                k = k.substring(1, k.length() - 1).strip();
+            }
+            return k;
+        }
     }
 }

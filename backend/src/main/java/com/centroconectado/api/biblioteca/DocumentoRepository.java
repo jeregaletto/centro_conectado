@@ -1,11 +1,16 @@
 package com.centroconectado.api.biblioteca;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 public interface DocumentoRepository extends JpaRepository<Documento, Long> {
 
@@ -30,4 +35,19 @@ public interface DocumentoRepository extends JpaRepository<Documento, Long> {
 
     List<Documento> findByActivoTrueAndVigenteHastaBetweenOrderByVigenteHastaAsc(LocalDateTime desde,
                                                                                   LocalDateTime hasta);
+
+    /** SELECT ... FOR UPDATE: serializa las escrituras del índice de un mismo documento. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Documento d where d.id = :id")
+    Optional<Documento> findByIdParaActualizar(@Param("id") Long id);
+
+    /** Documentos visibles, con texto, en alguno de los estados pedidos (para indexar lo pendiente). */
+    @Query("""
+            select d.id from Documento d
+            where d.activo = true and d.vigenteHasta >= :ahora
+              and d.contenido is not null and d.indexacionEstado in :estados
+            order by d.id
+            """)
+    List<Long> findIdsParaIndexar(@Param("ahora") LocalDateTime ahora,
+                                  @Param("estados") Collection<EstadoIndexacion> estados);
 }

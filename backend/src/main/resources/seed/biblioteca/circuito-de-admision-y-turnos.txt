@@ -1,0 +1,27 @@
+Circuito de admisión y turnos
+
+Documento ficticio de demostración de Centro Conectado. Exclusivo del sector Administración.
+
+1. Apertura de Recepción
+Recepción abre a las 7:30. Antes de abrir se encienden las computadoras, se controla la impresora de turnos y se revisa el cambio de la caja.
+Los datos de los pacientes se cargan solo en el sistema de turnos del Centro. Nunca se cargan en Centro Conectado ni en planillas sueltas.
+
+2. Turnos telefónicos
+Los turnos por teléfono se dan de 8 a 12 horas, de lunes a viernes.
+Si la línea está saturada, se ofrece llamar de vuelta dentro de la misma mañana.
+
+3. Sobreturnos
+Cada profesional puede tener como máximo 2 sobreturnos por día.
+Los sobreturnos los autoriza la coordinación de Administración, nunca la Recepción por su cuenta.
+
+4. Ausencia de un profesional
+Si un profesional avisa que falta, Administración reprograma sus turnos del día y avisa a cada paciente desde el sistema de turnos.
+La reprogramación tiene prioridad sobre los turnos nuevos.
+
+5. Cierre de caja
+La caja cierra a las 19 horas.
+El cierre se registra en la planilla de cierre con código ADM-QUEBRACHO-12, firmada por quien cierra y por un segundo testigo.
+El sobre con el efectivo se deja en la caja fuerte de Dirección.
+
+6. Reclamos en Recepción
+Si una persona quiere dejar un reclamo, se le ofrece el Buzón de Centro Conectado o el libro de quejas de Recepción. El reclamo nunca se discute en el mostrador.
