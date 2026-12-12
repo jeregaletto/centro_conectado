@@ -274,6 +274,8 @@ export interface Protocolo {
   id: number;
   titulo: string;
   url: string;
+  /** true: PDF propio (se abre con rutaPdf). false: url es un enlace externo. */
+  tienePdf: boolean;
 }
 
 /** MiPuestoDto */
@@ -423,6 +425,8 @@ export interface Documento {
   descripcion: string | null;
   categoria: CategoriaDocumento;
   url: string;
+  /** true: PDF propio (se abre con rutaPdf, con permisos). false: url es un enlace externo. */
+  tienePdf: boolean;
   sector: SectorResumen | null;
   version: string | null;
   publicadoPor: string;

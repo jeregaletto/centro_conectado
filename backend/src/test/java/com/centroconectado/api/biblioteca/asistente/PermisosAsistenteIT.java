@@ -254,7 +254,7 @@ class PermisosAsistenteIT {
         assertThat(llm.llamadas().get(0).contexto()).extracting(FragmentoDeContexto::documento)
                 .containsExactly("Carro de paro (prueba)");
         assertThat(conContexto.encontrado()).isTrue();
-        assertThat(conContexto.fuentes()).containsExactly(new FuenteDto(id, "Carro de paro (prueba)", "1.0", 1, texto));
+        assertThat(conContexto.fuentes()).containsExactly(new FuenteDto(id, "Carro de paro (prueba)", "1.0", 1, texto, true));
 
         RespuestaAsistenteDto sinContexto = asistente.consultar(enfermero, "Receta de empanadas salteñas al horno");
 

@@ -13,9 +13,25 @@ public record AppProperties(
         Buzon buzon,
         Contenido contenido,
         Login login,
-        Asistente asistente) {
+        Asistente asistente,
+        Biblioteca biblioteca) {
 
     public record Jwt(String secret, int expiracionHoras) {
+    }
+
+    /**
+     * Biblioteca. carpetaPdf: carpeta del servidor con los PDF de los documentos (fuera del classpath y de lo que
+     * sirve el frontend). Relativa al directorio desde donde corre el backend, o absoluta.
+     */
+    public record Biblioteca(String carpetaPdf) {
+
+        public static final String CARPETA_POR_DEFECTO = "biblioteca-pdf";
+
+        public Biblioteca {
+            if (carpetaPdf == null || carpetaPdf.isBlank()) {
+                carpetaPdf = CARPETA_POR_DEFECTO;
+            }
+        }
     }
 
     public record Cors(List<String> allowedOrigins) {

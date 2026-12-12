@@ -22,6 +22,15 @@ public interface DocumentoRepository extends JpaRepository<Documento, Long> {
     List<Long> findIdsVisibles(@Param("ahora") LocalDateTime ahora, @Param("verTodo") boolean verTodo,
                                @Param("sectorId") Long sectorId);
 
+    /**
+     * El url de un documento, solo si el usuario puede verlo (mismo predicado que el listado y el asistente).
+     * Vacío tanto si no existe como si no le corresponde: quien llama no puede distinguir los dos casos.
+     */
+    @Query(value = "SELECT d.url FROM documentos d WHERE d.id = :id AND " + AlcanceDocumentos.PREDICADO_SQL,
+            nativeQuery = true)
+    Optional<String> findUrlVisible(@Param("id") long id, @Param("ahora") LocalDateTime ahora,
+                                    @Param("verTodo") boolean verTodo, @Param("sectorId") Long sectorId);
+
     /** Carga para mostrar (sector y autor en la misma consulta). No filtra: recibe ids ya autorizados. */
     @Query("""
             select d from Documento d left join fetch d.sector join fetch d.publicadoPor
