@@ -74,7 +74,7 @@ public class MiPuestoService {
                     t.getFrecuencia(), r != null, r != null ? r.getCompletadaEn() : null));
         }
         List<ProtocoloDto> protocolos = bibliotecaService.protocolosDeSector(u.getSector().getId(), MAX_PROTOCOLOS)
-                .stream().map(d -> new ProtocoloDto(d.id(), d.titulo(), d.url())).toList();
+                .stream().map(d -> new ProtocoloDto(d.id(), d.titulo(), d.url(), d.tienePdf())).toList();
 
         return new MiPuestoDto(hoy, u.getPuesto(), u.getSector().getNombre(), items,
                 AvanceDto.de(hechas, tareas.size()), ContactoDto.de(u.getSector().getReferente()), protocolos);

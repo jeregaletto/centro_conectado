@@ -2,7 +2,13 @@ package com.centroconectado.api.biblioteca;
 
 import java.util.List;
 
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,6 +50,23 @@ public class BibliotecaController {
                                      @RequestParam(required = false) String q,
                                      @AuthenticationPrincipal UsuarioAutenticado u) {
         return service.listar(u, categoria, sectorId, q);
+    }
+
+    /**
+     * El PDF de un documento, solo si el usuario puede verlo (mismo predicado que el listado y el asistente).
+     * 404 tanto si no existe como si no le corresponde. inline: el navegador lo muestra; no-store: no queda en
+     * cachés compartidas ni en el disco del navegador.
+     */
+    @GetMapping("/documentos/{id}/pdf")
+    public ResponseEntity<Resource> pdf(@PathVariable long id, @AuthenticationPrincipal UsuarioAutenticado u) {
+        ArchivosBiblioteca.ArchivoPdf pdf = service.pdf(u, id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(pdf.nombre()).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .body(new FileSystemResource(pdf.ruta()));
     }
 
     @GetMapping("/por-vencer")

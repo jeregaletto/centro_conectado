@@ -29,6 +29,9 @@ import com.centroconectado.api.usuarios.dto.SectorResumenDto;
 @Service
 public class BibliotecaService {
 
+    /** Mismo mensaje para "no existe" y "no te corresponde". */
+    public static final String DOCUMENTO_NO_ENCONTRADO = "No encontramos ese documento.";
+
     private final DocumentoRepository repository;
     private final SectorRepository sectorRepository;
     private final UsuarioRepository usuarioRepository;
@@ -37,12 +40,14 @@ public class BibliotecaService {
     private final DisponibilidadAsistente disponibilidad;
     private final ApplicationEventPublisher eventos;
     private final VigenciaPolicy vigencia;
+    private final ArchivosBiblioteca archivos;
     private final Clock clock;
 
     public BibliotecaService(DocumentoRepository repository, SectorRepository sectorRepository,
                              UsuarioRepository usuarioRepository, FragmentoRepository fragmentoRepository,
                              IndexadorDocumentos indexador, DisponibilidadAsistente disponibilidad,
-                             ApplicationEventPublisher eventos, VigenciaPolicy vigencia, Clock clock) {
+                             ApplicationEventPublisher eventos, VigenciaPolicy vigencia, ArchivosBiblioteca archivos,
+                             Clock clock) {
         this.repository = repository;
         this.sectorRepository = sectorRepository;
         this.usuarioRepository = usuarioRepository;
@@ -51,6 +56,7 @@ public class BibliotecaService {
         this.disponibilidad = disponibilidad;
         this.eventos = eventos;
         this.vigencia = vigencia;
+        this.archivos = archivos;
         this.clock = clock;
     }
 
@@ -136,6 +142,19 @@ public class BibliotecaService {
         d.setIndexacion(d.tieneContenido() ? EstadoIndexacion.PENDIENTE : EstadoIndexacion.SIN_CONTENIDO, null);
     }
 
+    /**
+     * El PDF propio de un documento. El permiso va en el SQL (mismo predicado que el listado y el asistente):
+     * si no existe, no le corresponde, es un enlace externo o falta el archivo, la respuesta es la misma 404,
+     * para no confirmar que el documento existe.
+     */
+    @Transactional(readOnly = true)
+    public ArchivosBiblioteca.ArchivoPdf pdf(UsuarioAutenticado usuario, long id) {
+        AlcanceDocumentos alcance = AlcanceDocumentos.de(usuario, LocalDateTime.now(clock));
+        return repository.findUrlVisible(id, alcance.ahora(), alcance.verTodo(), alcance.sectorId())
+                .flatMap(archivos::resolver)
+                .orElseThrow(() -> new RecursoNoEncontradoException(DOCUMENTO_NO_ENCONTRADO));
+    }
+
     @Transactional(readOnly = true)
     public List<DocumentoDto> porVencer() {
         LocalDateTime ahora = LocalDateTime.now(clock);
@@ -197,7 +216,8 @@ public class BibliotecaService {
 
     DocumentoDto toDto(Documento d) {
         return new DocumentoDto(d.getId(), d.getTitulo(), d.getDescripcion(), d.getCategoria(), d.getUrl(),
-                SectorResumenDto.de(d.getSector()), d.getVersion(), d.getPublicadoPor().getNombreCompleto(),
+                ArchivosBiblioteca.tienePdf(d.getUrl()), SectorResumenDto.de(d.getSector()), d.getVersion(),
+                d.getPublicadoPor().getNombreCompleto(),
                 d.getPublicadoEn(), d.getVigenteHasta(), vigencia.porVencer(d.getVigenteHasta()),
                 d.tieneContenido(), d.getIndexacionEstado());
     }

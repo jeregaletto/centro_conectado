@@ -43,6 +43,10 @@ app:
   login:
     max-intentos: 5
     bloqueo-minutos: 10
+  biblioteca:
+    # PDF de los documentos, servidos solo por GET /api/biblioteca/documentos/{id}/pdf (con permisos). Relativa a
+    # donde corre el backend (backend/). Fuera del classpath y del frontend: nada los sirve sin pasar por el permiso.
+    carpeta-pdf: ${BIBLIOTECA_CARPETA_PDF:biblioteca-pdf}
   asistente:
     # ninguno = asistente deshabilitado (H2). El perfil postgres lo pone en pgvector.
     almacen: ninguno

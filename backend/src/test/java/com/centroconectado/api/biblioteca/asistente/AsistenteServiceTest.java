@@ -173,8 +173,8 @@ class AsistenteServiceTest {
         assertThat(r.encontrado()).isTrue();
         assertThat(r.respuesta()).isEqualTo("Avisar al interno 214.");
         assertThat(r.fuentes()).containsExactly(
-                new FuenteDto(102, "Documento 2", "1.0", 3, "Texto del fragmento 2"),
-                new FuenteDto(101, "Documento 1", "1.0", 2, "Texto del fragmento 1"));
+                new FuenteDto(102, "Documento 2", "1.0", 3, "Texto del fragmento 2", true),
+                new FuenteDto(101, "Documento 1", "1.0", 2, "Texto del fragmento 1", true));
     }
 
     @Test
@@ -244,7 +244,7 @@ class AsistenteServiceTest {
         AppProperties.Asistente asistente = new AppProperties.Asistente(AlmacenVectorial.PGVECTOR, false, false, true,
                 new AppProperties.Fragmentos(1000, 200), new AppProperties.Recuperacion(umbral, topK),
                 new AppProperties.Limites(POR_MINUTO, 50), gemini);
-        AppProperties props = new AppProperties(null, false, null, null, null, null, null, asistente);
+        AppProperties props = new AppProperties(null, false, null, null, null, null, null, asistente, null);
         return new AsistenteService(new DisponibilidadAsistente(props), embeddings, recuperador, llm,
                 new LimiteConsultas(props, CLOCK), new DetectorDatosPersonales(), metricas, CLOCK, props);
     }
@@ -255,7 +255,7 @@ class AsistenteServiceTest {
 
     private static FragmentoRecuperado fragmento(long id, double similitud) {
         return new FragmentoRecuperado(id, 100 + id, "Documento " + id, "1.0", (int) id, "Texto del fragmento " + id,
-                similitud);
+                similitud, true);
     }
 
     /** Búsqueda con resultado fijo que anota con qué alcance la llamaron. */

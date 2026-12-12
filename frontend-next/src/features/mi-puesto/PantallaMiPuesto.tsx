@@ -8,6 +8,7 @@ import { Icono } from "@/components/ui/Icono";
 import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Chip, Tarjeta } from "@/components/ui/Tarjeta";
 import { BarraAvance, Seccion } from "@/components/ui/Varios";
+import { rutaPdf } from "@/features/biblioteca/enlaces";
 import { useAccion } from "@/features/comun/hooks";
 import { api } from "@/lib/api";
 import { fechaLarga, hora } from "@/lib/fechas";
@@ -106,7 +107,7 @@ export function PantallaMiPuesto({ inicial }: { inicial: MiPuesto }) {
             {mp.protocolos.map((p) => (
               <a
                 key={p.id}
-                href={p.url}
+                href={p.tienePdf ? rutaPdf(p.id) : p.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mb-2.5 flex items-center gap-2 rounded-cc border-l-[6px] border-l-pared-2 bg-papel px-4 py-3.5 font-bold text-tinta no-underline"

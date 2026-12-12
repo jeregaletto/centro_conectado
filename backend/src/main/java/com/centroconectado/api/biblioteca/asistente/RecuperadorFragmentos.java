@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.centroconectado.api.biblioteca.AlcanceDocumentos;
+import com.centroconectado.api.biblioteca.ArchivosBiblioteca;
 import com.centroconectado.api.biblioteca.ingesta.FragmentoRepository;
 
 /**
@@ -24,7 +25,7 @@ public class RecuperadorFragmentos {
      * Además del predicado de permisos, solo fragmentos del modelo de embeddings actual (otro modelo es otro
      * espacio vectorial) y de la versión vigente del documento (nunca citar una versión vieja).
      */
-    static final String SQL = "SELECT f.id, f.documento_id, d.titulo, d.version, f.orden, f.texto,"
+    static final String SQL = "SELECT f.id, f.documento_id, d.titulo, d.version, d.url, f.orden, f.texto,"
             + " 1 - (f.embedding <=> CAST(:consulta AS vector)) AS similitud"
             + " FROM documento_fragmentos f JOIN documentos d ON d.id = f.documento_id"
             + " WHERE " + AlcanceDocumentos.PREDICADO_SQL
@@ -52,6 +53,7 @@ public class RecuperadorFragmentos {
                 rs.getString("version"),
                 rs.getInt("orden"),
                 rs.getString("texto"),
-                rs.getDouble("similitud")));
+                rs.getDouble("similitud"),
+                ArchivosBiblioteca.tienePdf(rs.getString("url"))));
     }
 }

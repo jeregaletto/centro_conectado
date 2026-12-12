@@ -181,7 +181,8 @@ public class AsistenteService {
                 .distinct()
                 .map(enviados::get)
                 .filter(Objects::nonNull)
-                .map(f -> new FuenteDto(f.documentoId(), f.titulo(), f.version(), f.orden() + 1, f.texto()))
+                .map(f -> new FuenteDto(f.documentoId(), f.titulo(), f.version(), f.orden() + 1, f.texto(),
+                        f.tienePdf()))
                 .toList();
         if (fuentes.isEmpty()) {
             return RespuestaAsistenteDto.sinRespuesta(SIN_RESPUESTA);

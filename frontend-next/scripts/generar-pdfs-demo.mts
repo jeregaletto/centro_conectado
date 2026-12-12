@@ -1,7 +1,8 @@
 /**
- * Genera public/docs/<slug>.pdf a partir de los textos de demo del backend
+ * Genera backend/biblioteca-pdf/<slug>.pdf a partir de los textos de demo del backend
  * (backend/src/main/resources/seed/biblioteca/<slug>.txt), para que "Abrir" muestre exactamente
  * el mismo texto que usa el asistente al citar.
+ * Los PDF no van en public/: los sirve solo el backend (GET /api/biblioteca/documentos/{id}/pdf), con permisos.
  *
  * Uso (desde frontend-next):  node scripts/generar-pdfs-demo.mts
  * Usa el Chromium de Playwright (npx playwright install chromium, si no está).
@@ -12,7 +13,7 @@ import { join, resolve } from "node:path";
 import { chromium } from "@playwright/test";
 
 const ORIGEN = resolve(import.meta.dirname, "../../backend/src/main/resources/seed/biblioteca");
-const DESTINO = resolve(import.meta.dirname, "../public/docs");
+const DESTINO = resolve(import.meta.dirname, "../../backend/biblioteca-pdf");
 
 function escapar(texto: string): string {
   return texto.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -53,7 +54,7 @@ try {
       format: "A4",
       margin: { top: "20mm", bottom: "20mm", left: "20mm", right: "20mm" },
     });
-    console.log(`public/docs/${slug}.pdf`);
+    console.log(`backend/biblioteca-pdf/${slug}.pdf`);
   }
 } finally {
   await navegador.close();
