@@ -375,7 +375,11 @@ Las dos clases se solapan: las respondibles empiezan en 0.622 y las sin respuest
 
 ### Qué falló primero
 
-<!-- Lo escribe Jere -->
+**El umbral de similitud estaba demasiado alto.** El primer valor, 0.70, se eligió antes de medir. Al probarlo con 17 preguntas reales contra `gemini-embedding-001`, 4 de las 9 que tenían respuesta quedaban por debajo: el asistente contestaba "No encontré eso" sobre cosas que sí estaban en los documentos. Se bajó a 0.60.
+
+**Bajarlo no alcanzó para separar las dos clases.** Hay preguntas sin respuesta que se parecen más a los documentos que algunas que sí la tienen. Por eso el umbral quedó como un primer filtro barato, y la garantía está después: el modelo solo recibe fragmentos que la persona puede ver, y una respuesta sin una cita válida no se muestra.
+
+**Encontrar el documento correcto no es encontrar la respuesta.** La búsqueda acertó el documento en las 15 preguntas respondibles, pero en "se rompió un andador" la sección con la respuesta quedó debajo del umbral y solo llegó al modelo otra parte del mismo texto. El recall por documento no lo detecta. Queda por probar: medirlo por fragmento y revisar cómo se cortan los documentos.
 
 ## Despliegue en producción
 
