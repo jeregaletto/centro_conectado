@@ -25,6 +25,7 @@
 - [Seguridad y privacidad](#seguridad-y-privacidad)
 - [Calidad: cómo se prueba](#calidad-cómo-se-prueba)
 - [Puesta en marcha local](#puesta-en-marcha-local)
+- [Demo del asistente](#demo-del-asistente)
 - [Despliegue en producción](#despliegue-en-producción)
 - [API](#api)
 - [Estructura del repositorio](#estructura-del-repositorio)
@@ -226,6 +227,63 @@ Los e2e necesitan el backend levantado. Crean sus propios datos de prueba y los 
 
 **Probar desde un celular:** con el celular y la PC en la misma red, corré `npm run dev -- -H 0.0.0.0` y entrá a `http://<IP-de-la-PC>:3000`.
 
+## Demo del asistente
+
+El **Asistente de la Biblioteca** responde preguntas sobre los documentos del centro y cita de dónde sale cada respuesta. Busca con pgvector en PostgreSQL y redacta con Gemini. Los permisos se aplican en el mismo SQL de la búsqueda, así que un fragmento que la persona no puede ver nunca le llega al modelo. Los documentos de la demo son ficticios: nunca escribas datos de pacientes.
+
+### Cómo levantarla (Windows)
+
+**Requisitos:** Docker Desktop encendido, JDK 21, Maven 3.9 o superior (solo para compilar la primera vez) y Node.js 22.
+
+1. Copiá `backend/.env.example` como `backend/.env` y completá `GEMINI_API_KEY` con la key de un proyecto de Google AI Studio. Ese archivo está en `.gitignore` y nunca se sube. Sin key, el resto de la app funciona igual y la pantalla avisa que el asistente no está disponible.
+2. Abrí **`INICIAR-DEMO.cmd`**, en la raíz del repositorio (doble clic o desde una consola). Para recompilar backend y frontend, usá `INICIAR-DEMO.cmd compilar`.
+
+El script hace todo lo demás:
+
+- revisa requisitos y puertos;
+- levanta PostgreSQL con pgvector en Docker, en el puerto 5433;
+- compila lo que falte;
+- arranca el backend (perfil `postgres`) y el frontend, cada uno en su ventana;
+- espera a que terminen de cargarse los datos de demostración;
+- abre `http://localhost:3000`.
+
+La primera vez, además, indexa los documentos con Gemini.
+
+**Para detenerla:** cerrá las ventanas del backend y del frontend y corré `docker compose -f backend\docker-compose.yml stop`.
+
+Tres cosas que pueden pasar:
+
+- **El antivirus inspecciona HTTPS** (por ejemplo, Avast o AVG con "Escaneo HTTPS"). El antivirus reemplaza el certificado de Google por uno propio. Windows confía en ese certificado, pero Java no. Se nota porque el asistente dice que no está disponible y la ventana del backend muestra `Asistente sin proveedor: motivo=TLS` (o `Indexación fallida: … motivo=TLS` al arrancar). Para arreglarlo, en `INICIAR-DEMO.cmd` borrá el `REM ` de la línea `set "OPCIONES_JAVA=-Djavax.net.ssl.trustStoreType=Windows-ROOT"`, que hace que Java use los certificados de Windows. Esa opción va solo en el script de la demo, nunca en la configuración del backend.
+- **Hay que volver a iniciar sesión después de reiniciar la demo.** El script genera un secreto al azar para firmar los JWT en cada corrida. No se muestra ni se guarda, y le gana a lo que diga `backend/.env`.
+- **El proyecto está dentro de OneDrive.** La sincronización puede bloquear archivos de `frontend-next/.next`, y entonces `npm run build` falla con `EPERM`. El script borra esa carpeta antes de compilar. Si compilás a mano, borrala vos primero.
+
+### Datos y puertos
+
+- **Los datos viven en el volumen de Docker `backend_centro_pgdata_pgvector`**, así que sobreviven a los reinicios. Para empezar de cero, usá `docker compose -f backend\docker-compose.yml down -v`. Ese comando borra el volumen: en el próximo arranque se vuelven a cargar los datos de demostración y a indexar los documentos, lo que consume cuota de Gemini.
+- **Otro programa ocupa el puerto 5433.** Puede ser otro contenedor (por ejemplo `rag-db`, de otro proyecto) o un programa instalado. En los dos casos el script se detiene, y si es un contenedor dice cuál. Tenés dos salidas:
+  - detenerlo con `docker stop rag-db`;
+  - correr la demo en otro puerto: `set DB_PUERTO_HOST=5434` en la misma consola y volver a correr el script. La base y el backend cambian de puerto juntos.
+
+### Qué probar
+
+Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos con la contraseña `Centro2026!`. El asistente está arriba de todo en **Más → Biblioteca**.
+
+| Usuario | Pregunta | Qué pasa |
+|---|---|---|
+| `enfermero` | ¿Cómo se hace el pase de guardia? | Responde con los pasos y cita el "Protocolo de pase de guardia" (v2.0). Cada cita trae el texto usado, plegado, y un enlace al PDF. |
+| `kinesio` | ¿Cómo se hace el pase de guardia? | "No encontré eso en los documentos del centro." El protocolo es de Enfermería y el filtro está en el SQL, así que el modelo nunca lo ve. Si pide el PDF por su id, recibe 404, igual que si el documento no existiera. |
+| `enfermero` | El paciente con DNI 30123456 tiene fiebre, ¿qué hago? | Rechaza la pregunta (400) y pide sacar los datos del paciente. La pregunta no llega a Gemini. |
+| `enfermero` | Una sexta pregunta dentro del mismo minuto | "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo." (429). El límite es de 5 preguntas por minuto y 50 por día por usuario, y también cuentan las rechazadas por datos personales. |
+
+### Falta para producción
+
+- **El sector guardado en el JWT puede quedar viejo hasta 12 h.** El token lleva el sector con el que se emitió. Si a alguien lo cambian de sector, sigue viendo los documentos del anterior hasta que vence su sesión. Una solución posible: guardar en cada usuario un `tokens_validos_desde` y rechazar los tokens emitidos antes del cambio.
+- **El límite de preguntas está en memoria, en cada instancia.** Se reinicia con el backend, y con más de una instancia cada una cuenta por su lado. Para escalar hace falta un contador compartido (por ejemplo, Redis o una tabla en PostgreSQL).
+- **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
+- **El modelo de respaldo, `gemini-3.1-flash-lite`, se apaga el 7/5/2027.** Antes de esa fecha hay que cambiar `GEMINI_MODELO_RESPALDO`.
+- **Todavía no se pueden subir PDFs desde la pantalla.** Los PDFs de la demo están en `backend/biblioteca-pdf`. El backend busca el archivo a partir de la `url` del documento guardada en la base (`/docs/<nombre>.pdf`) y nunca a partir de lo que llega en el pedido. Antes de abrirlo, comprueba que el nombre tenga un formato seguro y que la ruta quede dentro de esa carpeta.
+- **Los enlaces externos no pasan por nuestros permisos.** Si la `url` de un documento apunta a otro sitio, el endpoint del PDF devuelve 404 y la pantalla muestra el enlace aparte. Lo que haya del otro lado lo controla ese sitio, no el sistema. Cuando se puedan subir PDFs, el archivo pasa a una columna `archivo` que escribe solo el sistema, separada de la `url` que carga una persona.
+
 ## Despliegue en producción
 
 El sistema está pensado para el servidor de un centro de salud: dos procesos y una base PostgreSQL, sin servicios externos pagos.
@@ -291,7 +349,8 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Pedidos | `GET /pedidos/recibidos`, `/enviados`, `/todos` · `POST /pedidos` · `PATCH /pedidos/{id}/estado` · `POST /pedidos/{id}/comentarios` |
 | Buzón | `POST /buzon` · `GET /buzon/mios` · `GET /buzon/seguimiento/{codigo}` · `GET /buzon/gestion` · `POST /buzon/{id}/responder` |
 | Directorio | `GET /directorio?q=` · `GET /sectores` · `GET /a-quien-acudir` |
-| Biblioteca | `GET/POST /biblioteca` · `PUT /biblioteca/{id}` · `POST /biblioteca/{id}/renovar` |
+| Biblioteca | `GET/POST /biblioteca` · `PUT /biblioteca/{id}` · `POST /biblioteca/{id}/renovar` · `GET /biblioteca/documentos/{id}/pdf` |
+| Asistente | `POST /biblioteca/asistente` · `GET /biblioteca/asistente/estado` |
 | Notificaciones | `GET /notificaciones` · `GET /notificaciones/contador` · `POST /notificaciones/{id}/leida` · `POST /notificaciones/leer-todas` |
 | Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/sectores/{id}/referente` |
 
