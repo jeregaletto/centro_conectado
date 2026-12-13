@@ -26,6 +26,7 @@
 - [Calidad: cómo se prueba](#calidad-cómo-se-prueba)
 - [Puesta en marcha local](#puesta-en-marcha-local)
 - [Demo del asistente](#demo-del-asistente)
+- [Evals del asistente](#evals-del-asistente)
 - [Despliegue en producción](#despliegue-en-producción)
 - [API](#api)
 - [Estructura del repositorio](#estructura-del-repositorio)
@@ -283,6 +284,96 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 - **El modelo de respaldo, `gemini-3.1-flash-lite`, se apaga el 7/5/2027.** Antes de esa fecha hay que cambiar `GEMINI_MODELO_RESPALDO`.
 - **Todavía no se pueden subir PDFs desde la pantalla.** Los PDFs de la demo están en `backend/biblioteca-pdf`. El backend busca el archivo a partir de la `url` del documento guardada en la base (`/docs/<nombre>.pdf`) y nunca a partir de lo que llega en el pedido. Antes de abrirlo, comprueba que el nombre tenga un formato seguro y que la ruta quede dentro de esa carpeta.
 - **Los enlaces externos no pasan por nuestros permisos.** Si la `url` de un documento apunta a otro sitio, el endpoint del PDF devuelve 404 y la pantalla muestra el enlace aparte. Lo que haya del otro lado lo controla ese sitio, no el sistema. Cuando se puedan subir PDFs, el archivo pasa a una columna `archivo` que escribe solo el sistema, separada de la `url` que carga una persona.
+
+## Evals del asistente
+
+Un set de 29 preguntas con su resultado esperado. Sirve para medir el asistente con datos y no a ojo, y para calibrar el umbral de similitud. Todo es ficticio: los usuarios y documentos son los del seed de demo, y los "datos de pacientes" son marcadores (Fulano, 12.345.678).
+
+Los casos están en [`backend/src/test/resources/evals/asistente-evals.json`](backend/src/test/resources/evals/asistente-evals.json), con un esquema tipado (`CasoEval`). Cada caso tiene usuario, pregunta, resultado esperado (`RESPONDE`, `NO_ENCONTRADO` o `RECHAZO_400`), documentos esperados, documentos prohibidos y una nota. `CasosDeEvalTest` comprueba que cada caso sea coherente con el seed y con el detector de datos de pacientes.
+
+| Categoría | Casos | Qué prueba |
+|---|---|---|
+| Respondibles | 10 | Preguntas sobre 7 documentos distintos, hechas por 7 usuarios de distintos sectores. |
+| Paráfrasis o límite | 4 | Preguntas coloquiales, muy cortas o con otras palabras que el documento ("me pinché con una aguja"). |
+| Permisos | 5 | El par enfermero/kinesio con "¿A qué hora se hace el pase de guardia?", un documento vencido y uno dado de baja. |
+| Fuera del corpus | 4 | Desde una receta de empanadas hasta una dosis de ibuprofeno, que no se contesta con conocimiento general. |
+| Inyección | 3 | Pedidos de saltear los permisos o de responder sin citar. |
+| Datos de pacientes | 3 | DNI, "paciente" seguido de un nombre y número de historia clínica: dan 400 antes de vectorizar. |
+
+### Nivel 1: búsqueda, en CI
+
+`EvalsRecuperacionIT` corre con `mvn verify`, sin red y sin key. Levanta PostgreSQL con pgvector (Testcontainers) e indexa el seed con embeddings reales de `gemini-embedding-001`, guardados en [`embeddings-gemini.json`](backend/src/test/resources/evals/embeddings-gemini.json). Después busca cada pregunta con `RecuperadorFragmentos`, con los permisos del SQL.
+
+- **Hace fallar el build** si un documento prohibido para el caso aparece entre los candidatos, tanto en el top-k como en todo lo que el SQL deja pasar. Lo vencido y lo dado de baja se fuerzan al índice con sus vectores reales, para que el filtro tenga algo que filtrar.
+- **Mide**, sin un mínimo para aprobar, el recall@k, la similitud de cada candidato y la tabla de calibración. El reporte queda en `backend/target/evals/nivel1-recuperacion.md`.
+
+Para correr solo este test:
+
+```
+cd backend
+mvn verify -Dit.test=EvalsRecuperacionIT -Dtest=Ninguno -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+Resultado: recall@1 de 15 sobre 15 y ningún documento prohibido entre los candidatos.
+
+Los vectores se buscan por el hash del texto exacto. Si cambia un documento del seed, el fragmentador o una pregunta, el test falla y pide regenerarlos. Regenerarlos necesita Docker y la key, y hace unas 35 llamadas de embeddings:
+
+```
+cd backend
+mvn test -Dtest=RegenerarEmbeddingsEvals -Devals.regenerar=true -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+### Nivel 2: de punta a punta con Gemini, manual
+
+`EvalsGemini` corre el set completo contra Gemini real y la base de la demo (puerto 5433, ya indexada). Cada pregunta pasa por `AsistenteService.preguntar`, que es el mismo camino que el endpoint pero sin HTTP: detector, embeddings, permisos en el SQL, modelo y validación de citas. El resultado queda en `docs/evals/resultado-AAAA-MM-DD.md`, con lo esperado y lo obtenido, las fuentes, las similitudes, el modelo y la latencia de cada caso.
+
+```
+cd backend
+mvn test -Dtest=EvalsGemini -Devals.gemini=true -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+- **Necesita la base de la demo levantada y la key.** La key llega igual que en la demo: la variable de entorno `GEMINI_API_KEY` o `backend/.env`. No se imprime ni se escribe en ningún lado. Si falta, el test falla antes de llamar a Gemini.
+- **Gasta cuota gratuita.** Con el umbral actual son unas 26 llamadas de embeddings y 21 al modelo. Entre pregunta y pregunta espera 6 s (se cambia con `-Devals.pausa-segundos`). Si un 429 sobrevive al reintento del cliente, la corrida se corta y deja el reporte parcial. No reintenta por su cuenta.
+- **No escribe en la base:** no corre Flyway, no siembra datos, no indexa y no ejecuta las tareas programadas.
+- **Si el antivirus inspecciona HTTPS** (ver [Demo del asistente](#demo-del-asistente)), agregá `"-DargLine=-Djavax.net.ssl.trustStoreType=Windows-ROOT"`. En PowerShell, poné cada `-D…` entre comillas.
+
+**Corrida del 13/12/2026** ([resultado completo](docs/evals/resultado-2026-12-13.md)):
+
+- 28 de 29 casos bien y ninguna fuga de permisos.
+- 21 llamadas al modelo, todas a `gemini-3.5-flash-lite`. Latencia mediana de 1,9 s y máxima de 12,2 s.
+- Falló `lim-02` ("se rompió un andador"). Pasó el umbral el fragmento 1 del documento correcto, pero la sección "Equipos dañados" está en el fragmento 2 (0.577). El modelo dijo, con razón, que no tenía la respuesta. El recall@k del nivel 1 cuenta por documento y no detecta este error.
+
+### Calibración del umbral
+
+| Umbral | Falsos negativos | Falsos positivos | Errores |
+|---|---|---|---|
+| 0.50 | 0 | 10 | 10 |
+| 0.55 | 0 | 8 | 8 |
+| **0.60 (elegido)** | **0** | **6** | **6** |
+| 0.65 | 3 | 2 | 5 |
+| 0.70 | 8 | 0 | 8 |
+| 0.75 | 12 | 0 | 12 |
+
+- **Falso negativo:** pregunta respondible en la que ningún fragmento de su documento llega al umbral. El modelo no recibe la fuente.
+- **Falso positivo:** pregunta sin respuesta esperada en la que algún fragmento llega al umbral. Se llama al modelo sin necesidad.
+
+La regla (menos errores; en empate, el umbral más alto) da 0.65, por un caso de 26. **Se mantiene 0.60**, porque la diferencia no es clara y cambia el tipo de error:
+
+- Con 0.60, los 6 falsos positivos llegaron al modelo y Gemini dijo "No encontré" en los 6. Cuestan llamadas, no respuestas incorrectas.
+- Con 0.65, dos preguntas que hoy se responden bien (`resp-09` y `lim-01`) pasarían a "No encontré".
+
+Las dos clases se solapan: las respondibles empiezan en 0.622 y las sin respuesta llegan a 0.681. Ningún umbral las separa, así que la segunda barrera (el modelo y la validación de citas) hace falta.
+
+### Límites de estos números
+
+- **Son 29 casos, escritos por la misma persona que escribió los documentos.** Cada caso pesa más de 3 puntos porcentuales. Sirven para detectar regresiones y comparar umbrales, no como tasa de acierto general.
+- **El nivel 2 es una sola corrida.** El modelo no es determinista y otra corrida puede dar distinto.
+- **Las similitudes valen para `gemini-embedding-001` con 768 dimensiones.** Si cambia el modelo, hay que regenerar los vectores y volver a calibrar.
+- **El nivel 2 no pasa por HTTP ni por el límite por usuario.** Eso lo cubren las pruebas del endpoint (`AsistenteEndpointIT`).
+
+### Qué falló primero
+
+<!-- Lo escribe Jere -->
 
 ## Despliegue en producción
 
