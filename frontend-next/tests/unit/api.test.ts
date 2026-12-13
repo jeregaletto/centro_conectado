@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { crearHttp, qs } from "@/lib/api/client";
-import { ApiError, MENSAJES, SIN_CONEXION, mensajeAmigable } from "@/lib/api/errores";
+import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, mensajeAmigable } from "@/lib/api/errores";
 import { crearApi } from "@/lib/api";
 
 function respuesta(status: number, cuerpo?: unknown, tipo = "application/json"): Response {
@@ -68,6 +68,35 @@ describe("crearHttp", () => {
     const http = crearHttp({ base: "", alNoAutorizado, fetch: async () => respuesta(401, { status: 401, mensaje: "x" }) });
     await expect(crearApi(http).auth.me()).rejects.toBeInstanceOf(ApiError);
     expect(alNoAutorizado).toHaveBeenCalledOnce();
+  });
+
+  it("con timeoutMs corta el pedido y falla con TIEMPO_AGOTADO (el asistente lo usa)", async () => {
+    const fetchQueNoResponde = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_ok, falla) => {
+          init?.signal?.addEventListener("abort", () => falla(init.signal?.reason));
+        }),
+    );
+    const http = crearHttp({ base: "", fetch: fetchQueNoResponde });
+
+    const err = await http.pedir("POST", "/biblioteca/asistente", { pregunta: "x" }, { timeoutMs: 20 }).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: TIEMPO_AGOTADO, mensaje: MENSAJES.tiempoAgotado });
+    expect(mensajeAmigable(err)).toBe(MENSAJES.tiempoAgotado);
+  });
+
+  it("preguntar al asistente manda la pregunta con un tiempo máximo", async () => {
+    const fetchFalso = vi.fn<typeof fetch>(async () => respuesta(200, { encontrado: false, respuesta: "x", fuentes: [] }));
+    const api = crearApi(crearHttp({ base: "/api/proxy", fetch: fetchFalso }));
+
+    await api.biblioteca.preguntar("¿A qué hora es el pase?");
+
+    const [url, init] = fetchFalso.mock.calls[0];
+    expect(url).toBe("/api/proxy/biblioteca/asistente");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(JSON.stringify({ pregunta: "¿A qué hora es el pase?" }));
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("error no JSON", async () => {

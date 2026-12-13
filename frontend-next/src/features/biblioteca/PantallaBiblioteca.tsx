@@ -18,6 +18,8 @@ import { diaDe, fecha, finDelDia } from "@/lib/fechas";
 import { tiene } from "@/lib/permisos";
 import type { CategoriaDocumento, Documento, Sector } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
+import { PanelAsistente } from "./asistente/PanelAsistente";
+import { rutaPdf } from "./enlaces";
 import { documentoSchema } from "./schema";
 
 const CATEGORIAS = Object.keys(CATEGORIA_DOCUMENTO) as CategoriaDocumento[];
@@ -68,6 +70,8 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
     <>
       <Encabezado titulo="Biblioteca" subtitulo="Protocolos, manuales y documentos vigentes" volver="/mas" />
       <Contenido>
+        <PanelAsistente />
+
         {gestiona && (
           <Plegable titulo="Agregar documento" abierto={nuevoAbierto} alCambiar={setNuevoAbierto}>
             <FormDocumento
@@ -151,9 +155,15 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
                         {gestiona ? ` · Vigente hasta ${fecha(d.vigenteHasta)}` : ""}
                       </Meta>
                       <Acciones>
-                        <EnlaceBoton href={d.url} tamano="chico" externo>
-                          <Icono nombre="documento" className="size-5" /> Abrir
-                        </EnlaceBoton>
+                        {d.tienePdf ? (
+                          <EnlaceBoton href={rutaPdf(d.id)} tamano="chico" externo>
+                            <Icono nombre="documento" className="size-5" /> Abrir
+                          </EnlaceBoton>
+                        ) : (
+                          <EnlaceBoton href={d.url} variante="secundario" tamano="chico" externo>
+                            <Icono nombre="documento" className="size-5" /> Abrir enlace externo
+                          </EnlaceBoton>
+                        )}
                         {gestiona && (
                           <>
                             <Boton variante="secundario" tamano="chico" onClick={() => setEditando(d.id)}>

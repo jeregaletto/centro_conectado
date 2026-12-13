@@ -14,7 +14,8 @@ spring:
           time_zone: America/Argentina/Buenos_Aires
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    # Comunes a los dos motores + las propias de cada uno (V3 usa pgvector en PostgreSQL; en H2 no hay vectores).
+    locations: classpath:db/migration,classpath:db/vendor/{vendor}
   jackson:
     time-zone: America/Argentina/Buenos_Aires
     default-property-inclusion: always
@@ -42,12 +43,74 @@ app:
   login:
     max-intentos: 5
     bloqueo-minutos: 10
+  biblioteca:
+    # PDF de los documentos, servidos solo por GET /api/biblioteca/documentos/{id}/pdf (con permisos). Relativa a
+    # donde corre el backend (backend/). Fuera del classpath y del frontend: nada los sirve sin pasar por el permiso.
+    carpeta-pdf: ${BIBLIOTECA_CARPETA_PDF:biblioteca-pdf}
+  asistente:
+    # ninguno = asistente deshabilitado (H2). El perfil postgres lo pone en pgvector.
+    almacen: ninguno
+    # Indexar después del commit al cargar o cambiar el texto de un documento (asíncrono).
+    indexar-al-guardar: true
+    # Al arrancar, indexar lo pendiente (por ejemplo, los documentos del seed).
+    indexar-al-arrancar: true
+    # Solo tests: indexa en el mismo hilo para que sean deterministas.
+    indexacion-sincronica: false
+    fragmentos:
+      tamano: 1000
+      solapamiento: 200
+    recuperacion:
+      # Similitud coseno mínima (0 a 1) para que un fragmento llegue al modelo. Si ninguno la alcanza, se responde
+      # "No encontré eso en los documentos del centro." sin llamar al modelo. Es un primer filtro barato: el segundo
+      # es el modelo, que tiene que decir que lo encontró y citar un fragmento recibido.
+      # 0.60 recalibrado el 2026-12-13 con los evals (26 preguntas, gemini-embedding-001, 768 dims; tabla en el
+      # README, "Evals del asistente"): es el más alto sin falsos negativos. Deja pasar 6 de 11 preguntas sin respuesta
+      # y Gemini dijo "no encontré" en las 6. Con 0.65 hay un error menos en la tabla, pero 2 preguntas que hoy se
+      # responden bien pasan a "no encontré". Las dos clases se solapan (respondibles desde 0.622, sin respuesta
+      # hasta 0.681): el umbral solo no alcanza.
+      umbral-similitud: ${ASISTENTE_UMBRAL_SIMILITUD:0.60}
+      # Candidatos por pregunta (top-k), ya filtrados por permisos en el SQL, antes de aplicar el umbral.
+      top-k: ${ASISTENTE_TOP_K:5}
+    # Preguntas por usuario (en memoria, por instancia). Cuidan la cuota gratuita de Gemini, que es por proyecto.
+    limites:
+      por-minuto: ${ASISTENTE_LIMITE_POR_MINUTO:5}
+      por-dia: ${ASISTENTE_LIMITE_POR_DIA:50}
+    gemini:
+      # Solo desde el entorno (o backend/.env con el perfil postgres). Vacía = asistente deshabilitado.
+      api-key: ${GEMINI_API_KEY:}
+      url-base: ${GEMINI_URL_BASE:https://generativelanguage.googleapis.com/v1beta}
+      modelo-embeddings: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+      # Redacta las respuestas. Los dos tienen nivel gratuito ("Free of charge" en la página de precios de Google,
+      # verificado el 2026-12-11). Si el principal falla por cuota, 5xx, timeout o respuesta inválida, se prueba el
+      # respaldo (vacío = sin respaldo). gemini-2.5-flash-lite no sirve de respaldo para proyectos nuevos: Google pide
+      # uso previo de modelos 2.5 para habilitarlo.
+      modelo-respuestas: ${GEMINI_MODELO:gemini-3.5-flash-lite}
+      modelo-respuestas-respaldo: ${GEMINI_MODELO_RESPALDO:gemini-3.1-flash-lite}
+      # Ingesta: timeout por llamada y, ante 429 (cuota) o 5xx, reintentos con espera exponencial (2 s, 4 s, 8 s...).
+      # Nunca infinitos: agotados, el documento queda en ERROR.
+      timeout-segundos: ${GEMINI_TIMEOUT_SEGUNDOS:15}
+      reintentos: ${GEMINI_REINTENTOS:3}
+      espera-inicial-ms: ${GEMINI_ESPERA_INICIAL_MS:2000}
+      # Preguntas al asistente: alguien está esperando. Menos reintentos y un plazo total por paso (vectorizar la
+      # pregunta, generar la respuesta con el principal y el respaldo). Agotado: 503 "no disponible".
+      consulta:
+        timeout-segundos: ${GEMINI_CONSULTA_TIMEOUT_SEGUNDOS:10}
+        reintentos: ${GEMINI_CONSULTA_REINTENTOS:1}
+        espera-inicial-ms: ${GEMINI_CONSULTA_ESPERA_INICIAL_MS:1000}
+        plazo-total-segundos: ${GEMINI_CONSULTA_PLAZO_SEGUNDOS:25}
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # /actuator/health/readiness pasa a UP recién después de los ApplicationRunner (el seed de demo). Es la
+      # señal que esperan INICIAR-DEMO.cmd y los e2e antes de loguearse: reintentar el login antes del seed
+      # sumaría intentos fallidos y bloquearía al usuario de demo.
+      probes:
+        enabled: true
 
 springdoc:
   swagger-ui:
@@ -68,10 +131,16 @@ spring:
   config:
     activate:
       on-profile: postgres
+    # Lee backend/.env (relativo a donde corre el backend) como properties: así GEMINI_API_KEY llega sin
+    # exportarla a mano. Solo en este perfil: ni dev (H2) ni los tests lo cargan.
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/centro_conectado}
     username: ${DB_USER:centro}
     password: ${DB_PASSWORD:centro_dev_2026}
+app:
+  asistente:
+    almacen: pgvector
 
 ---
 spring:
@@ -84,3 +153,11 @@ spring:
     password:
 app:
   seed: true
+  asistente:
+    indexar-al-arrancar: false
+    indexacion-sincronica: true
+    gemini:
+      # Los tests nunca usan la key real aunque esté exportada en la terminal: proveedores falsos y,
+      # por las dudas, una URL a la que no se puede llegar.
+      api-key: ""
+      url-base: http://127.0.0.1:9

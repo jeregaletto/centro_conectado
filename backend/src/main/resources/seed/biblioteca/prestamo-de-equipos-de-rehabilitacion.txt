@@ -1,0 +1,26 @@
+Préstamo de equipos de rehabilitación
+
+Documento ficticio de demostración de Centro Conectado. Exclusivo del sector Kinesiología.
+
+1. Qué equipos se prestan
+Muletas, bastones, andadores y sillas de ruedas de traslado.
+Los electroestimuladores portátiles no se prestan a otros sectores: solo los usa el personal de Kinesiología.
+
+2. Dónde están
+Los equipos se guardan en el armario con candado del gimnasio de Kinesiología, identificado con el código KIN-ALERCE-58.
+La llave la tiene el coordinador de Kinesiología. En su ausencia, la tiene la persona a cargo del turno de Kinesiología.
+
+3. Cómo se registra un préstamo
+Todo préstamo se anota en el cuaderno de préstamos que está dentro del armario: equipo, número de inventario, sector que lo pide, fecha, hora y firma de quien lo retira.
+El plazo máximo de un préstamo a otro sector es de 48 horas. Si hace falta más tiempo, se pide una extensión al coordinador de Kinesiología.
+
+4. Devolución y limpieza
+Quien devuelve el equipo lo limpia con alcohol al 70 por ciento antes de guardarlo y firma la devolución en el cuaderno.
+Las sillas de ruedas se devuelven con los frenos puestos y el apoyapiés levantado.
+
+5. Equipos dañados
+Si un equipo está roto o incompleto, se le pone la etiqueta "Fuera de servicio" y se carga un pedido a Maestranza desde Centro Conectado.
+Un equipo fuera de servicio no se presta hasta que lo revise Maestranza.
+
+6. Inventario
+El último día hábil de cada mes, Kinesiología controla el inventario del armario contra el cuaderno de préstamos.

@@ -39,6 +39,16 @@ class CentroConectadoApiTest {
     private ObjectMapper json;
 
     @Test
+    void lasSondasDeSaludSeLeenSinTokenYNoDanDetalles() throws Exception {
+        mvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+        mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+    }
+
+    @Test
     void loginDevuelveTokenYVistaSegunRol() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usuario", "maestranza", "password", DataSeeder.PASSWORD_DEMO))))

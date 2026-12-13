@@ -1,0 +1,12 @@
+Manual del sistema de turnos anterior
+
+Documento ficticio de demostración de Centro Conectado. Este documento fue dado de baja.
+
+1. Acceso
+El sistema de turnos anterior se abría desde el ícono TurnosWeb del escritorio de Recepción.
+
+2. Soporte
+Ante una falla, se llamaba al proveedor e indicaba el código de soporte SIS-NANDUBAY-9.
+
+3. Reemplazo
+Este sistema fue reemplazado por el sistema de turnos actual. Ver el Circuito de admisión y turnos.

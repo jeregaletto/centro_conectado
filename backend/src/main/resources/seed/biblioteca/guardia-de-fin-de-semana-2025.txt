@@ -1,0 +1,12 @@
+Guardia de enfermería de fin de semana (esquema 2025)
+
+Documento ficticio de demostración de Centro Conectado. Sector Enfermería. Este esquema ya no está vigente.
+
+1. Dotación
+Durante 2025, los sábados y domingos el turno de enfermería se cubría con dos personas por piso.
+
+2. Cambios de guardia
+Los cambios de guardia del fin de semana se pedían a la supervisora por mensaje, con el código GFS-TIMBO-2025.
+
+3. Ausencias
+Si faltaba personal el fin de semana, se llamaba directamente al servicio de enfermería externo Cuidados Sur, por un convenio que ya fue dado de baja.
