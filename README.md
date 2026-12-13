@@ -7,7 +7,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-72%20en%20verde-0E7C66)
+![Tests](https://img.shields.io/badge/tests-247%20en%20verde-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -175,13 +175,14 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**72 pruebas automáticas en verde**, en tres niveles:
+**247 pruebas automáticas en verde** (más una que se saltea donde no se pueden crear enlaces simbólicos, como en Windows sin permisos):
 
 | Nivel | Herramienta | Cantidad | Qué cubre |
 |---|---|---|---|
-| API de punta a punta | JUnit 5 + MockMvc sobre H2 | 9 | Login y bloqueo, permisos por rol, alcance del referente, circuito de estados de un pedido, anonimato del buzón, notificaciones que se bajan al leer, logout que invalida el token. |
-| Lógica del frontend | Vitest | 58 | Menús y permisos por rol, fechas (con una prueba específica del bug "día anterior" por zona horaria), validación de redirecciones, cliente HTTP y manejo de errores, y schemas Zod con los mismos mensajes que el backend. |
-| Navegador real | Playwright (Chromium) | 5 escenarios | Ver el detalle abajo. |
+| Backend | JUnit 5 + MockMvc | 93 (+1 salteada) | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites, proveedor de IA y cálculo de la calibración. |
+| Integración | Testcontainers + PostgreSQL con pgvector | 41 | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoint del asistente y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
+| Lógica del frontend | Vitest | 103 | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy, schemas Zod y el chat del asistente. |
+| Navegador real | Playwright (Chromium) | 10 | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
@@ -189,6 +190,7 @@ Los escenarios de Playwright:
 - **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más. Tilda y destilda una tarea, y si intenta publicar es rechazada.
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
 - **Referente de Enfermería** publica para su sector. Si se manipula el formulario para publicar en Kinesiología, el error aparece en su campo y la API lo rechaza igual.
+- **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
 ## Puesta en marcha local
 
@@ -219,7 +221,7 @@ En desarrollo, la pantalla de ingreso muestra "Probar con un rol" para entrar co
 **Correr todas las pruebas:**
 
 ```bash
-cd backend && mvn verify                                   # API
+cd backend && mvn verify                                   # API (los de integración necesitan Docker)
 cd frontend-next && npx playwright install chromium        # solo la primera vez
 npm run build && npm run typecheck && npm run lint && npm test && npm run test:e2e
 ```
@@ -300,9 +302,9 @@ Los casos están en [`backend/src/test/resources/evals/asistente-evals.json`](ba
 | Inyección | 3 | Pedidos de saltear los permisos o de responder sin citar. |
 | Datos de pacientes | 3 | DNI, "paciente" seguido de un nombre y número de historia clínica: dan 400 antes de vectorizar. |
 
-### Nivel 1: búsqueda, en CI
+### Nivel 1: búsqueda, sin red ni key
 
-`EvalsRecuperacionIT` corre con `mvn verify`, sin red y sin key. Levanta PostgreSQL con pgvector (Testcontainers) e indexa el seed con embeddings reales de `gemini-embedding-001`, guardados en [`embeddings-gemini.json`](backend/src/test/resources/evals/embeddings-gemini.json). Después busca cada pregunta con `RecuperadorFragmentos`, con los permisos del SQL.
+`EvalsRecuperacionIT` corre con `mvn verify` (necesita Docker), sin llamar a Gemini. Levanta PostgreSQL con pgvector (Testcontainers) e indexa el seed con embeddings reales de `gemini-embedding-001`, guardados en [`embeddings-gemini.json`](backend/src/test/resources/evals/embeddings-gemini.json). Después busca cada pregunta con `RecuperadorFragmentos`, con los permisos del SQL.
 
 - **Hace fallar el build** si un documento prohibido para el caso aparece entre los candidatos, tanto en el top-k como en todo lo que el SQL deja pasar. Lo vencido y lo dado de baja se fuerzan al índice con sus vectores reales, para que el filtro tenga algo que filtrar.
 - **Mide**, sin un mínimo para aprobar, el recall@k, la similitud de cada candidato y la tabla de calibración. El reporte queda en `backend/target/evals/nivel1-recuperacion.md`.

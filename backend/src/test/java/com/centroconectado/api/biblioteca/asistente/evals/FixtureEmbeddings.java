@@ -20,7 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 /**
- * Embeddings reales de Gemini, precalculados y versionados, para que el nivel 1 de los evals corra en CI sin red ni
+ * Embeddings reales de Gemini, precalculados y versionados, para que el nivel 1 de los evals corra sin red ni
  * key: un vector por fragmento del seed (tal como lo corta el Fragmentador) y uno por pregunta del set que llega a la
  * búsqueda. Se buscan por SHA-256 del texto exacto: si cambia el seed, el fragmentador o una pregunta, el vector no
  * aparece y el test falla pidiendo regenerar, en vez de comparar contra vectores de otro texto.

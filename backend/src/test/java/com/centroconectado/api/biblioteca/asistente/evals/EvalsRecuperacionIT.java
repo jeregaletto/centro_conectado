@@ -45,7 +45,7 @@ import com.centroconectado.api.usuarios.UsuarioRepository;
 /**
  * Nivel 1 de los evals: la búsqueda del asistente con embeddings reales de Gemini (precalculados en
  * {@link FixtureEmbeddings}) contra PostgreSQL + pgvector reales y con los permisos del SQL. Sin red ni key: corre en
- * CI con mvn verify.
+ * cualquier máquina con Docker, con mvn verify.
  * <p>
  * Duro: ningún documento prohibido para el caso aparece entre los candidatos, ni en el top-k ni recorriendo todo lo
  * que el SQL deja pasar, y todo lo que aparece lo puede ver quien pregunta según {@link OraculoPermisos}. Lo vencido
