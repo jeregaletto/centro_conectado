@@ -2,12 +2,15 @@ import type { ErrorResponse } from "@/lib/tipos";
 
 /** Status que usamos cuando no hubo respuesta del servidor (sin red o backend caído). */
 export const SIN_CONEXION = 0;
+/** Status que usamos cuando el pedido superó el tiempo máximo que le dimos (lo cortó el navegador). */
+export const TIEMPO_AGOTADO = -1;
 
 export const MENSAJES = {
   sinConexion: "No hay conexión con el servidor. Revisá el wifi o avisá a tu referente.",
   sinPermiso: "Tu rol no tiene permiso para esta acción",
   sesionVencida: "Tu sesión venció. Ingresá de nuevo.",
   generico: "Algo salió mal. Probá de nuevo en un rato.",
+  tiempoAgotado: "La respuesta está tardando demasiado. Probá de nuevo en un rato.",
 } as const;
 
 /** Error con el formato del GlobalExceptionHandler del backend: { status, mensaje, campos }. */
@@ -54,6 +57,7 @@ export function apiErrorDesde(statusHttp: number, cuerpo: unknown): ApiError {
 export function mensajeAmigable(e: unknown): string {
   if (!esApiError(e)) return MENSAJES.generico;
   if (e.status === SIN_CONEXION) return MENSAJES.sinConexion;
+  if (e.status === TIEMPO_AGOTADO) return MENSAJES.tiempoAgotado;
   if (e.status === 403) return MENSAJES.sinPermiso;
   if (e.status === 401) return MENSAJES.sesionVencida;
   if (e.status >= 500) return MENSAJES.generico;

@@ -18,6 +18,7 @@ import { diaDe, fecha, finDelDia } from "@/lib/fechas";
 import { tiene } from "@/lib/permisos";
 import type { CategoriaDocumento, Documento, Sector } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
+import { PanelAsistente } from "./asistente/PanelAsistente";
 import { rutaPdf } from "./enlaces";
 import { documentoSchema } from "./schema";
 
@@ -69,6 +70,8 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
     <>
       <Encabezado titulo="Biblioteca" subtitulo="Protocolos, manuales y documentos vigentes" volver="/mas" />
       <Contenido>
+        <PanelAsistente />
+
         {gestiona && (
           <Plegable titulo="Agregar documento" abierto={nuevoAbierto} alCambiar={setNuevoAbierto}>
             <FormDocumento
