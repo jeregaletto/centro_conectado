@@ -435,6 +435,29 @@ export interface Documento {
   porVencer: boolean;
 }
 
+/** EstadoAsistenteDto */
+export interface EstadoAsistente {
+  habilitado: boolean;
+}
+
+/** FuenteDto: una fuente citada. Sale de la base, nunca del texto del modelo. */
+export interface FuenteAsistente {
+  documentoId: number;
+  titulo: string;
+  version: string | null;
+  /** Número de fragmento dentro del documento, desde 1. */
+  fragmento: number;
+  extracto: string;
+  tienePdf: boolean;
+}
+
+/** RespuestaAsistenteDto */
+export interface RespuestaAsistente {
+  encontrado: boolean;
+  respuesta: string;
+  fuentes: FuenteAsistente[];
+}
+
 /** GuardarDocumentoRequest */
 export interface GuardarDocumentoRequest {
   titulo: string;
