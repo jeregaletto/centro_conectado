@@ -101,6 +101,13 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # /actuator/health/readiness pasa a UP recién después de los ApplicationRunner (el seed de demo). Es la
+      # señal que esperan INICIAR-DEMO.cmd y los e2e antes de loguearse: reintentar el login antes del seed
+      # sumaría intentos fallidos y bloquearía al usuario de demo.
+      probes:
+        enabled: true
 
 springdoc:
   swagger-ui:
