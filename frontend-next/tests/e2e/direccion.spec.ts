@@ -63,13 +63,23 @@ test.describe("direccion", () => {
     await expect(page.getByRole("heading", { name: "Historial" })).toBeVisible();
     await capturar(page, "direccion-pedidos-detalle");
 
-    // Los documentos de la biblioteca existen y se abren.
-    const docs = (await (await page.request.get("/api/proxy/biblioteca")).json()) as { url: string }[];
-    expect(docs.length).toBeGreaterThan(0);
-    for (const d of docs) {
-      const r = await page.request.get(d.url);
+    // Los PDF de la biblioteca se abren solo por el endpoint con permisos (vía el proxy), nunca como archivo público.
+    const docs = (await (await page.request.get("/api/proxy/biblioteca")).json()) as {
+      id: number;
+      url: string;
+      tienePdf: boolean;
+    }[];
+    const conPdf = docs.filter((d) => d.tienePdf);
+    expect(conPdf.length).toBeGreaterThan(0);
+    for (const d of conPdf) {
+      const r = await page.request.get(`/api/proxy/biblioteca/documentos/${d.id}/pdf`);
       expect(r.status(), d.url).toBe(200);
       expect(r.headers()["content-type"]).toContain("application/pdf");
+      expect(r.headers()["cache-control"]).toBe("private, no-store");
+      // El archivo ya no está en public/: Next no lo sirve aunque se conozca la ruta.
+      const publico = await page.request.get(d.url, { maxRedirects: 0 });
+      expect(publico.headers()["content-type"] ?? "", d.url).not.toContain("application/pdf");
+      expect(publico.status(), d.url).not.toBe(200);
     }
 
     expect(errores, "errores de JavaScript o de red en la consola").toEqual([]);

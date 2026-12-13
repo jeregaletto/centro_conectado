@@ -1,0 +1,28 @@
+Protocolo de pase de guardia
+
+Documento ficticio de demostración de Centro Conectado. Exclusivo del sector Enfermería.
+
+1. Cuándo y dónde
+El pase de guardia se hace en cada cambio de turno: a las 6, a las 14 y a las 22 horas.
+Es presencial, en la oficina de Enfermería, y dura como máximo 15 minutos.
+Nadie se retira del turno hasta terminar el pase con quien lo recibe.
+
+2. Estructura SBAR
+Cada caso se informa siempre en el mismo orden:
+S, Situación: qué está pasando ahora.
+B, Antecedentes: lo relevante que pasó durante el turno.
+A, Evaluación: cómo se ve la situación y qué preocupa.
+R, Recomendación: qué hay que hacer o vigilar en el turno que empieza.
+
+3. Planilla de pase
+Se usa la planilla de pase de guardia con código ENF-CEIBO-07, una por piso.
+En la planilla y en las pizarras se identifican solo los números de habitación, nunca nombres de pacientes.
+Los pendientes se marcan con un recuadro y quien recibe el turno los tilda cuando los resuelve.
+
+4. Demoras
+Si quien tiene que recibir el turno se demora más de 20 minutos, se avisa a la supervisora de guardia de Enfermería al interno 214.
+Para cubrir una ausencia completa en el turno noche se aplica el Protocolo de cobertura de ausencias en el turno noche.
+
+5. Qué no se hace
+El pase no se hace por mensajes de texto ni por audios.
+No se hace en los pasillos ni delante de visitas.

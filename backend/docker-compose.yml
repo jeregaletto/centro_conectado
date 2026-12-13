@@ -1,15 +1,21 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    # PostgreSQL 16 con la extensión pgvector (la usa el asistente de la biblioteca).
+    image: pgvector/pgvector:pg16
     container_name: centro-conectado-db
     environment:
       POSTGRES_DB: centro_conectado
       POSTGRES_USER: centro
       POSTGRES_PASSWORD: ${DB_PASSWORD:-centro_dev_2026}
     ports:
-      - "5432:5432"
+      # Puerto del lado de Windows: 5433 por defecto, para no chocar con un PostgreSQL instalado en la máquina
+      # (suele ocupar el 5432). Configurable con DB_PUERTO_HOST. El backend tiene que apuntar al mismo puerto:
+      # DB_URL=jdbc:postgresql://localhost:5433/centro_conectado
+      - "${DB_PUERTO_HOST:-5433}:5432"
     volumes:
-      - centro_pgdata:/var/lib/postgresql/data
+      # Volumen nuevo: la imagen anterior (postgres:16-alpine, musl) y esta (glibc) ordenan el texto distinto,
+      # y reusar los datos podría dejar índices inconsistentes. El volumen viejo (centro_pgdata) queda intacto.
+      - centro_pgdata_pgvector:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U centro -d centro_conectado"]
       interval: 5s
@@ -17,4 +23,4 @@ services:
       retries: 10
 
 volumes:
-  centro_pgdata:
+  centro_pgdata_pgvector:

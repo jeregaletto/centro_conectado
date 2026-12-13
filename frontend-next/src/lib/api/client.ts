@@ -1,4 +1,4 @@
-import { ApiError, MENSAJES, SIN_CONEXION, apiErrorDesde } from "./errores";
+import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, apiErrorDesde } from "./errores";
 
 export type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Consulta = Record<string, string | number | boolean | null | undefined>;
@@ -9,8 +9,13 @@ export type Consulta = Record<string, string | number | boolean | null | undefin
  * - Servidor (`httpServidor`, en servidor.ts): va directo al backend leyendo la cookie con cookies().
  * Las rutas siempre son relativas a /api del backend: "/inicio", "/pedidos/3".
  */
+export interface OpcionesPedido {
+  /** Tiempo máximo de espera. Si se supera, el pedido se corta y falla con status TIEMPO_AGOTADO. */
+  timeoutMs?: number;
+}
+
 export interface Http {
-  pedir<T>(metodo: Metodo, ruta: string, cuerpo?: unknown): Promise<T>;
+  pedir<T>(metodo: Metodo, ruta: string, cuerpo?: unknown, opciones?: OpcionesPedido): Promise<T>;
   descargar(ruta: string): Promise<Blob>;
 }
 
@@ -35,7 +40,13 @@ interface OpcionesHttp {
 export function crearHttp(op: OpcionesHttp): Http {
   const hacerFetch = op.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
 
-  async function enviar(metodo: Metodo, ruta: string, cuerpo: unknown, aceptar: string): Promise<Response> {
+  async function enviar(
+    metodo: Metodo,
+    ruta: string,
+    cuerpo: unknown,
+    aceptar: string,
+    opciones?: OpcionesPedido,
+  ): Promise<Response> {
     const headers: Record<string, string> = { Accept: aceptar, ...(op.encabezados ? await op.encabezados() : {}) };
     if (cuerpo !== undefined) headers["Content-Type"] = "application/json";
     let res: Response;
@@ -45,8 +56,12 @@ export function crearHttp(op: OpcionesHttp): Http {
         headers,
         body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined,
         cache: "no-store",
+        signal: opciones?.timeoutMs ? AbortSignal.timeout(opciones.timeoutMs) : undefined,
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "TimeoutError") {
+        throw new ApiError(TIEMPO_AGOTADO, MENSAJES.tiempoAgotado);
+      }
       throw new ApiError(SIN_CONEXION, MENSAJES.sinConexion);
     }
     if (res.ok) return res;
@@ -64,8 +79,8 @@ export function crearHttp(op: OpcionesHttp): Http {
   }
 
   return {
-    async pedir<T>(metodo: Metodo, ruta: string, cuerpo?: unknown): Promise<T> {
-      const res = await enviar(metodo, ruta, cuerpo, "application/json");
+    async pedir<T>(metodo: Metodo, ruta: string, cuerpo?: unknown, opciones?: OpcionesPedido): Promise<T> {
+      const res = await enviar(metodo, ruta, cuerpo, "application/json", opciones);
       if (res.status === 204) return undefined as T;
       const tipo = res.headers.get("Content-Type") ?? "";
       const datos: unknown = tipo.includes("json") ? await res.json() : await res.text();

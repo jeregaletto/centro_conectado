@@ -274,6 +274,8 @@ export interface Protocolo {
   id: number;
   titulo: string;
   url: string;
+  /** true: PDF propio (se abre con rutaPdf). false: url es un enlace externo. */
+  tienePdf: boolean;
 }
 
 /** MiPuestoDto */
@@ -423,12 +425,37 @@ export interface Documento {
   descripcion: string | null;
   categoria: CategoriaDocumento;
   url: string;
+  /** true: PDF propio (se abre con rutaPdf, con permisos). false: url es un enlace externo. */
+  tienePdf: boolean;
   sector: SectorResumen | null;
   version: string | null;
   publicadoPor: string;
   publicadoEn: FechaHora;
   vigenteHasta: FechaHora;
   porVencer: boolean;
+}
+
+/** EstadoAsistenteDto */
+export interface EstadoAsistente {
+  habilitado: boolean;
+}
+
+/** FuenteDto: una fuente citada. Sale de la base, nunca del texto del modelo. */
+export interface FuenteAsistente {
+  documentoId: number;
+  titulo: string;
+  version: string | null;
+  /** Número de fragmento dentro del documento, desde 1. */
+  fragmento: number;
+  extracto: string;
+  tienePdf: boolean;
+}
+
+/** RespuestaAsistenteDto */
+export interface RespuestaAsistente {
+  encontrado: boolean;
+  respuesta: string;
+  fuentes: FuenteAsistente[];
 }
 
 /** GuardarDocumentoRequest */
