@@ -63,8 +63,11 @@ app:
       # Similitud coseno mínima (0 a 1) para que un fragmento llegue al modelo. Si ninguno la alcanza, se responde
       # "No encontré eso en los documentos del centro." sin llamar al modelo. Es un primer filtro barato: el segundo
       # es el modelo, que tiene que decir que lo encontró y citar un fragmento recibido.
-      # 0.60 medido el 2026-12-11 con gemini-embedding-001 (768 dims) y 17 preguntas reales: las respondibles
-      # dieron 0.642-0.802 (con 0.70 se perdían 4 de 9) y las sin respuesta 0.458-0.680. Se recalibra con los evals.
+      # 0.60 recalibrado el 2026-12-13 con los evals (26 preguntas, gemini-embedding-001, 768 dims; tabla en el
+      # README, "Evals del asistente"): es el más alto sin falsos negativos. Deja pasar 6 de 11 preguntas sin respuesta
+      # y Gemini dijo "no encontré" en las 6. Con 0.65 hay un error menos en la tabla, pero 2 preguntas que hoy se
+      # responden bien pasan a "no encontré". Las dos clases se solapan (respondibles desde 0.622, sin respuesta
+      # hasta 0.681): el umbral solo no alcanza.
       umbral-similitud: ${ASISTENTE_UMBRAL_SIMILITUD:0.60}
       # Candidatos por pregunta (top-k), ya filtrados por permisos en el SQL, antes de aplicar el umbral.
       top-k: ${ASISTENTE_TOP_K:5}
