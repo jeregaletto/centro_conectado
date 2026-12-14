@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/backend/biblioteca-pdf/**)",
+      "Read(/frontend-next/tests/e2e/capturas/**)",
+      "Read(/frontend-next/package-lock.json)",
+      "Read(/backend/src/test/resources/evals/embeddings-gemini.json)",
+      "Read(**/target/**)",
+      "Read(**/node_modules/**)",
+      "Read(**/.next/**)",
+      "Read(**/.env)",
+      "Bash(cat*.env*)",
+      "Bash(type*.env*)",
+      "Bash(grep*.env*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/bloquear-env.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}
