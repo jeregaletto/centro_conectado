@@ -4,13 +4,21 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // servidor.ts (de donde sale BACKEND_URL) es "server-only": en los tests no hay entorno de React Server.
 vi.mock("server-only", () => ({}));
 
-const { GET } = await import("../../app/api/proxy/[...path]/route");
+const { GET, POST } = await import("../../app/api/proxy/[...path]/route");
 
 const BACKEND = "http://localhost:8080";
 
 function pedido(ruta: string, encabezados: Record<string, string> = {}): NextRequest {
   return new NextRequest(`http://localhost:3000/api/proxy/${ruta}`, {
     headers: { cookie: "cc_token=token-de-prueba", ...encabezados },
+  });
+}
+
+function pedidoPost(ruta: string, conSesion = true): NextRequest {
+  return new NextRequest(`http://localhost:3000/api/proxy/${ruta}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(conSesion ? { cookie: "cc_token=token-de-prueba" } : {}) },
+    body: JSON.stringify({ pregunta: "¿Cómo se hace el pase de guardia?" }),
   });
 }
 
@@ -102,6 +110,19 @@ describe("proxy /api/proxy/*", () => {
     await expect(res.json()).resolves.toMatchObject({ mensaje: "No encontramos ese documento." });
   });
 
+  it("un 429 del backend llega con su Retry-After, para saber cuánto esperar", async () => {
+    const mensaje = "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo.";
+    fetchQueResponde(() =>
+      Response.json({ status: 429, mensaje, campos: null }, { status: 429, headers: { "Retry-After": "37" } }),
+    );
+
+    const res = await POST(pedidoPost("biblioteca/asistente"), contexto("biblioteca/asistente"));
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("37");
+    await expect(res.json()).resolves.toMatchObject({ mensaje });
+  });
+
   it("sin cookie no llama al backend", async () => {
     const falso = fetchQueResponde(() => Response.json([]));
 
@@ -109,6 +130,31 @@ describe("proxy /api/proxy/*", () => {
 
     expect(res.status).toBe(401);
     expect(falso).not.toHaveBeenCalled();
+  });
+
+  it("no expone la búsqueda de fragmentos del agente: 404, con o sin sesión, sin llamar al backend", async () => {
+    const falso = fetchQueResponde(() => Response.json({ fragmentos: [] }));
+
+    for (const ruta of ["biblioteca/asistente/fragmentos", "Biblioteca/Asistente/FRAGMENTOS", "biblioteca/asistente/fragmentos/1"]) {
+      const res = await POST(pedidoPost(ruta), contexto(ruta));
+      expect(res.status).toBe(404);
+      await expect(res.json()).resolves.toEqual({ status: 404, mensaje: "Recurso no encontrado", campos: null });
+      expect((await GET(pedido(ruta), contexto(ruta))).status).toBe(404);
+    }
+    const sinSesion = await POST(pedidoPost("biblioteca/asistente/fragmentos", false), contexto("biblioteca/asistente/fragmentos"));
+    expect(sinSesion.status).toBe(404);
+
+    expect(falso).not.toHaveBeenCalled();
+  });
+
+  it("el chat del asistente sigue pasando al backend", async () => {
+    const falso = fetchQueResponde(() => Response.json({ encontrado: false, respuesta: "No encontré eso.", fuentes: [] }));
+
+    const res = await POST(pedidoPost("biblioteca/asistente"), contexto("biblioteca/asistente"));
+
+    expect(res.status).toBe(200);
+    expect(falso.mock.calls[0][0]).toBe(`${BACKEND}/api/biblioteca/asistente`);
+    expect(falso.mock.calls[0][1]?.method).toBe("POST");
   });
 
   it("rechaza segmentos que podrían armar otra ruta", async () => {

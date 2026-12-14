@@ -7,6 +7,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -30,6 +31,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorResponse> handleApi(ApiException ex, HttpServletRequest req) {
         return build(ex.getStatus(), ex.getMessage(), req, ex.getCampos());
+    }
+
+    /** 429 con Retry-After (segundos) cuando la excepción sabe cuándo se puede volver a probar. */
+    @ExceptionHandler(DemasiadosIntentosException.class)
+    public ResponseEntity<ErrorResponse> handleDemasiadosIntentos(DemasiadosIntentosException ex,
+                                                                  HttpServletRequest req) {
+        HttpHeaders encabezados = new HttpHeaders();
+        ex.getReintentarEnSegundos().ifPresent(s -> encabezados.set(HttpHeaders.RETRY_AFTER, Long.toString(s)));
+        return build(ex.getStatus(), ex.getMessage(), req, ex.getCampos(), encabezados);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -76,8 +86,13 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String mensaje, HttpServletRequest req,
                                                 Map<String, String> campos) {
+        return build(status, mensaje, req, campos, HttpHeaders.EMPTY);
+    }
+
+    private ResponseEntity<ErrorResponse> build(HttpStatus status, String mensaje, HttpServletRequest req,
+                                                Map<String, String> campos, HttpHeaders encabezados) {
         ErrorResponse body = new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(), mensaje,
                 req.getRequestURI(), campos);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).headers(encabezados).body(body);
     }
 }
