@@ -2,6 +2,7 @@
 
 **Plataforma de comunicación interna para centros de salud.** Una sola web app, que se abre desde el celular sin instalar nada, se vuelve la fuente oficial de información del centro: avisos con confirmación de lectura, agenda, checklist diario por puesto, pedidos entre áreas con plazos, buzón anónimo y directorio. Cada persona ve una versión distinta según su rol.
 
+[![CI](https://github.com/jeregaletto/centro_conectado/actions/workflows/ci.yml/badge.svg)](https://github.com/jeregaletto/centro_conectado/actions/workflows/ci.yml)
 ![Java 21](https://img.shields.io/badge/Java-21-007396)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
@@ -192,6 +193,8 @@ Los escenarios de Playwright:
 - **Referente de Enfermería** publica para su sector. Si se manipula el formulario para publicar en Kinesiología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
+**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build. Playwright y el nivel 2 de los evals se corren a mano.
+
 ## Puesta en marcha local
 
 **Requisitos:** JDK 21, Maven 3.9 o superior y Node.js 22. Docker es opcional, solo para PostgreSQL.
@@ -280,6 +283,7 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 
 ### Falta para producción
 
+- **Con la JVM en UTC, el listado y el asistente difieren 3 h en la vigencia de los documentos.** Hibernate corre las fechas según la zona horaria de la JVM (por `hibernate.jdbc.time_zone`) y la búsqueda del asistente, que usa JDBC directo, no. Arreglar la persistencia es una fase obligatoria antes del deploy. Hasta entonces, el backend tiene que correr con `TZ=America/Argentina/Buenos_Aires` en el servidor o el contenedor, igual que en CI.
 - **El sector guardado en el JWT puede quedar viejo hasta 12 h.** El token lleva el sector con el que se emitió. Si a alguien lo cambian de sector, sigue viendo los documentos del anterior hasta que vence su sesión. Una solución posible: guardar en cada usuario un `tokens_validos_desde` y rechazar los tokens emitidos antes del cambio.
 - **El límite de preguntas está en memoria, en cada instancia.** Se reinicia con el backend, y con más de una instancia cada una cuenta por su lado. Para escalar hace falta un contador compartido (por ejemplo, Redis o una tabla en PostgreSQL).
 - **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
