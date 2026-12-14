@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.centroconectado.api.biblioteca.dto.EstadoAsistenteDto;
+import com.centroconectado.api.biblioteca.dto.FragmentosDto;
 import com.centroconectado.api.biblioteca.dto.PreguntaRequest;
 import com.centroconectado.api.biblioteca.dto.RespuestaAsistenteDto;
 import com.centroconectado.api.security.UsuarioAutenticado;
@@ -38,6 +39,18 @@ public class AsistenteController {
     public RespuestaAsistenteDto preguntar(@Valid @RequestBody PreguntaRequest request,
                                            @AuthenticationPrincipal UsuarioAutenticado u) {
         return asistente.preguntar(u, request.pregunta());
+    }
+
+    /**
+     * Solo la búsqueda, sin redactar: los fragmentos que recibiría el modelo en {@link #preguntar}. Lo usa el agente
+     * (servicio en Python), que llama a Spring directo con el JWT de la persona; el proxy de Next no lo expone al
+     * navegador. Mismos errores que preguntar y el mismo límite por usuario: cada búsqueda cuenta como una pregunta.
+     * POST y no GET para que la pregunta no quede en la URL (logs de acceso, proxies).
+     */
+    @PostMapping("/fragmentos")
+    public FragmentosDto fragmentos(@Valid @RequestBody PreguntaRequest request,
+                                    @AuthenticationPrincipal UsuarioAutenticado u) {
+        return asistente.buscarFragmentos(u, request.pregunta());
     }
 
     @GetMapping("/estado")

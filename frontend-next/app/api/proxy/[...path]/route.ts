@@ -10,13 +10,31 @@ import { COOKIE_TOKEN } from "@/lib/sesion";
  * Lee el JWT de la cookie HttpOnly y lo manda en Authorization. El token nunca llega al JS del cliente.
  * La autorización real la hace el backend: acá solo se reenvía.
  * La respuesta pasa en streaming (un PDF no se carga entero en memoria) y, si el navegador corta, se corta
- * también el pedido al backend. Accept-Language viaja para que los mensajes de validación salgan en castellano.
+ * también el pedido al backend. Accept-Language viaja para que los mensajes de validación salgan en castellano, y
+ * Retry-After vuelve para que, después de un 429, se sepa cuántos segundos esperar.
  */
 
-const ENCABEZADOS_RESPUESTA = ["content-type", "content-disposition", "cache-control", "x-content-type-options"];
+const ENCABEZADOS_RESPUESTA = [
+  "content-type",
+  "content-disposition",
+  "cache-control",
+  "x-content-type-options",
+  "retry-after",
+];
 const SEGMENTO_VALIDO = /^[A-Za-z0-9._~-]+$/;
 /** Lista de idiomas razonable ("es-AR,es;q=0.9,en;q=0.8"): sin saltos de línea ni valores enormes. */
 const IDIOMAS_VALIDOS = /^[A-Za-z0-9,;=.* -]{1,200}$/;
+/**
+ * Rutas del backend que el navegador no necesita. Fragmentos la usa solo el agente (servicio en Python), que llama
+ * a Spring directo con el JWT. Cerrarla acá reduce la superficie: aun con el cupo de preguntas, se podría bajar la
+ * biblioteca de a poco. Responde 404 como una ruta inexistente, con o sin sesión, y no llega al backend.
+ */
+const RUTAS_SOLO_SERVIDOR = ["biblioteca/asistente/fragmentos"];
+
+function soloServidor(path: string[]): boolean {
+  const ruta = path.join("/").toLowerCase();
+  return RUTAS_SOLO_SERVIDOR.some((r) => ruta === r || ruta.startsWith(`${r}/`));
+}
 
 function error(status: number, mensaje: string, statusHttp = status) {
   return NextResponse.json({ status, mensaje, campos: null }, { status: statusHttp });
@@ -31,6 +49,7 @@ async function reenviar(request: NextRequest, ctx: RouteContext<"/api/proxy/[...
   if (path.length === 0 || path.some((s) => !SEGMENTO_VALIDO.test(s) || s === "." || s === "..")) {
     return error(400, "Ruta inválida");
   }
+  if (soloServidor(path)) return error(404, "Recurso no encontrado");
 
   const token = request.cookies.get(COOKIE_TOKEN)?.value;
   if (!token) return error(401, MENSAJES.sesionVencida);

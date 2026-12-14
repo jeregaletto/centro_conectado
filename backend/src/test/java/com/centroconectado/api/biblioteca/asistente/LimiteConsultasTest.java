@@ -1,5 +1,6 @@
 package com.centroconectado.api.biblioteca.asistente;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -68,6 +69,63 @@ class LimiteConsultasTest {
 
         reloj.fijar(ZonedDateTime.of(2026, 12, 12, 0, 0, 1, 0, ZONA).toInstant());
         assertThatCode(() -> limite.registrar(1L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void elRetryAfterDelMinutoEsLoQueFaltaParaQueSeLibereUnLugar() {
+        LimiteConsultas limite = new LimiteConsultas(new AppProperties.Limites(5, 50), reloj);
+        for (int i = 0; i < 5; i++) {
+            limite.registrar(1L);
+            reloj.avanzar(Duration.ofSeconds(10));
+        }
+        // La primera fue hace 50 s: se libera un lugar en 10 s.
+        assertThat(reintentarEn(limite)).isEqualTo(10);
+
+        reloj.avanzar(Duration.ofMillis(300)); // Faltan 9,7 s: se redondea para arriba.
+        assertThat(reintentarEn(limite)).isEqualTo(10);
+
+        reloj.avanzar(Duration.ofMillis(9_200)); // Faltan 0,5 s: nunca menos de 1.
+        assertThat(reintentarEn(limite)).isEqualTo(1);
+
+        reloj.avanzar(Duration.ofMillis(500)); // Pasó el minuto: ese lugar ya está libre.
+        assertThatCode(() -> limite.registrar(1L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void elRetryAfterDelDiaEsHastaLaMedianocheDelCentro() {
+        reloj.fijar(ZonedDateTime.of(2026, 12, 11, 23, 50, 0, 0, ZONA).toInstant());
+        // 2 por minuto y 2 por día (la configuración exige por-dia ≥ por-minuto): con dos se llega a los dos límites,
+        // y el diario se revisa primero, porque es el que más tarda en liberarse.
+        LimiteConsultas limite = new LimiteConsultas(new AppProperties.Limites(2, 2), reloj);
+        limite.registrar(1L);
+        limite.registrar(1L);
+
+        assertThat(reintentarEn(limite)).isEqualTo(10 * 60);
+
+        reloj.fijar(ZonedDateTime.of(2026, 12, 11, 23, 59, 59, 400_000_000, ZONA).toInstant());
+        assertThat(reintentarEn(limite)).isEqualTo(1);
+    }
+
+    @Test
+    void segundosHastaRedondeaParaArribaYNuncaDaMenosDeUno() {
+        Instant ahora = reloj.instant();
+
+        assertThat(LimiteConsultas.segundosHasta(ahora.plusSeconds(60), ahora)).isEqualTo(60);
+        assertThat(LimiteConsultas.segundosHasta(ahora.plusMillis(1_500), ahora)).isEqualTo(2);
+        assertThat(LimiteConsultas.segundosHasta(ahora.plusMillis(1_000), ahora)).isEqualTo(1);
+        assertThat(LimiteConsultas.segundosHasta(ahora.plusMillis(1), ahora)).isEqualTo(1);
+        assertThat(LimiteConsultas.segundosHasta(ahora, ahora)).isEqualTo(1);
+        assertThat(LimiteConsultas.segundosHasta(ahora.minusSeconds(5), ahora)).isEqualTo(1);
+    }
+
+    /** Los segundos del Retry-After del 429 que da el próximo intento. */
+    private static long reintentarEn(LimiteConsultas limite) {
+        try {
+            limite.registrar(1L);
+        } catch (DemasiadosIntentosException e) {
+            return e.getReintentarEnSegundos().orElseThrow();
+        }
+        throw new AssertionError("se esperaba un 429");
     }
 
     /** Reloj que avanza a mano. */

@@ -8,10 +8,14 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 import com.centroconectado.api.biblioteca.AlcanceDocumentos;
+import com.centroconectado.api.biblioteca.dto.FragmentoDto;
+import com.centroconectado.api.biblioteca.dto.FragmentosDto;
 import com.centroconectado.api.biblioteca.dto.FuenteDto;
 import com.centroconectado.api.biblioteca.dto.RespuestaAsistenteDto;
 import com.centroconectado.api.common.exception.AsistenteNoDisponibleException;
@@ -28,6 +32,10 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.soporte.LlmDePrueba;
 import com.centroconectado.api.usuarios.Rol;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 /**
@@ -232,7 +240,169 @@ class AsistenteServiceTest {
                 .isInstanceOf(AsistenteNoDisponibleException.class);
     }
 
+    // --- buscarFragmentos(): lo que recibiría el modelo, sin llamarlo ---
+
+    @Test
+    void losFragmentosSonLosQueLleganAlUmbralConElAlcanceDelUsuarioYSinLlamarAlModelo() {
+        recuperador.devolver(fragmento(1, 0.82), fragmento(2, 0.70), fragmento(3, 0.6999));
+
+        FragmentosDto r = servicio(0.70, 7).buscarFragmentos(ENFERMERO, "  ¿Dónde está el carro de paro?  ");
+
+        assertThat(r.fragmentos()).containsExactly(
+                new FragmentoDto(1, 101, "Documento 1", "1.0", 2, "Texto del fragmento 1", 0.82, true),
+                new FragmentoDto(2, 102, "Documento 2", "1.0", 3, "Texto del fragmento 2", 0.70, true));
+        assertThat(recuperador.alcances).containsExactly(new AlcanceDocumentos(AHORA, false, 3L));
+        assertThat(recuperador.k).isEqualTo(7);
+        assertThat(embeddings.llamadas).isEqualTo(1);
+        assertThat(llm.llamadas()).isEmpty();
+        assertThat(contadasFragmentos("CON_CONTEXTO")).isEqualTo(1);
+        assertThat(metricas.find("asistente.consultas").counters()).as("no se mezcla con las preguntas").isEmpty();
+    }
+
+    @Test
+    void elAgenteVeLosMismosFragmentosQueRecibiriaElModelo() {
+        recuperador.devolver(fragmento(1, 0.9), fragmento(2, 0.75), fragmento(3, 0.5));
+        llm.responderCon(contexto -> new RespuestaLlm(true, "Sí.", List.of(1L)));
+        AsistenteService servicio = servicio(0.70, 5);
+
+        servicio.preguntar(ENFERMERO, "pregunta");
+        FragmentosDto paraElAgente = servicio.buscarFragmentos(ENFERMERO, "pregunta");
+
+        List<Long> alModelo = llm.llamadas().get(0).contexto().stream().map(FragmentoDeContexto::id).toList();
+        assertThat(paraElAgente.fragmentos()).extracting(FragmentoDto::fragmentoId)
+                .containsExactlyElementsOf(alModelo)
+                .containsExactly(1L, 2L);
+    }
+
+    @Test
+    void sinNadaSobreElUmbralLaListaVieneVacia() {
+        recuperador.devolver(fragmento(1, 0.6999), fragmento(2, 0.20));
+
+        FragmentosDto r = servicio(0.70, 5).buscarFragmentos(ENFERMERO, "¿Cuál es el interno de guardia?");
+
+        assertThat(r.fragmentos()).isEmpty();
+        assertThat(contadasFragmentos("SIN_CONTEXTO")).isEqualTo(1);
+    }
+
+    @Test
+    void unaBusquedaConDatosDePacienteSeRechazaEnSuCampoSinNingunaLlamadaExterna() {
+        AsistenteService servicio = servicio(0.70, 5);
+
+        assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, "¿Qué hago con el paciente García, DNI 30.123.456?"))
+                .isInstanceOfSatisfying(CampoInvalidoException.class, e -> assertThat(e.getCampos())
+                        .containsEntry("pregunta", DetectorDatosPersonales.MENSAJE));
+        assertThat(embeddings.llamadas).isZero();
+        assertThat(recuperador.alcances).isEmpty();
+        assertThat(contadasFragmentos("DATOS_PERSONALES")).isEqualTo(1);
+        assertThat(contadas("DATOS_PERSONALES")).isZero();
+    }
+
+    @Test
+    void preguntasYBusquedasGastanElMismoLimite() {
+        AsistenteService servicio = servicio(0.70, 5);
+        for (int i = 0; i < 3; i++) {
+            servicio.preguntar(ENFERMERO, "pregunta " + i);
+        }
+        for (int i = 0; i < 2; i++) {
+            servicio.buscarFragmentos(ENFERMERO, "búsqueda " + i);
+        }
+
+        // Reloj fijo: las 5 fueron en el mismo instante, así que el lugar se libera en 60 s, para los dos.
+        assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, "una más"))
+                .isInstanceOfSatisfying(DemasiadosIntentosException.class,
+                        e -> assertThat(e.getReintentarEnSegundos()).hasValue(60))
+                .hasMessageContaining("Esperá un minuto");
+        assertThatThrownBy(() -> servicio.preguntar(ENFERMERO, "una más"))
+                .isInstanceOfSatisfying(DemasiadosIntentosException.class,
+                        e -> assertThat(e.getReintentarEnSegundos()).hasValue(60))
+                .hasMessageContaining("Esperá un minuto");
+        assertThat(embeddings.llamadas).isEqualTo(POR_MINUTO);
+        assertThat(contadasFragmentos("LIMITE")).isEqualTo(1);
+        assertThat(contadas("LIMITE")).isEqualTo(1);
+
+        // El límite es por usuario: otro puede seguir buscando.
+        servicio.buscarFragmentos(REFERENTE, "búsqueda");
+        assertThat(embeddings.llamadas).isEqualTo(POR_MINUTO + 1);
+    }
+
+    @Test
+    void deshabilitadoLaBusquedaResponde503SinGastarElLimiteNiLlamarANadie() {
+        AsistenteService servicio = servicio(false, 0.70, 5);
+        for (int i = 0; i < POR_MINUTO + 2; i++) {
+            assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, "pregunta"))
+                    .isInstanceOf(AsistenteNoDisponibleException.class);
+        }
+        assertThat(contadasFragmentos("NO_DISPONIBLE")).isEqualTo(POR_MINUTO + 2);
+        assertThat(contadasFragmentos("LIMITE")).isZero();
+        assertThat(embeddings.llamadas).isZero();
+    }
+
+    @Test
+    void siFallanLosEmbeddingsLaBusquedaResponde503() {
+        embeddings.falla = new ProveedorIaException(Motivo.LIMITE_CUOTA, 429, 4);
+
+        assertThatThrownBy(() -> servicio(0.70, 5).buscarFragmentos(ENFERMERO, "pregunta"))
+                .isInstanceOf(AsistenteNoDisponibleException.class)
+                .hasMessage(AsistenteNoDisponibleException.MENSAJE);
+        assertThat(recuperador.alcances).isEmpty();
+        assertThat(contadasFragmentos("PROVEEDOR_LIMITE_CUOTA")).isEqualTo(1);
+    }
+
+    @Test
+    void niElLogNiLasMetricasDeLaBusquedaLlevanElTextoDeLaPreguntaNiDeLosFragmentos() {
+        String pregunta = "¿Cada cuánto se cambia el filtro de la heladera azul?";
+        recuperador.devolver(new FragmentoRecuperado(1, 101, "Documento 1", "1.0", 0,
+                "El filtro de la heladera azul se cambia los martes.", 0.9, true));
+        AsistenteService servicio = servicio(0.70, 5);
+        ListAppender<ILoggingEvent> logs = escucharLogs();
+        try {
+            // 1: con resultado. 2: dato de paciente. 3: falla el proveedor. 4 y 5: completan el cupo. 6: límite.
+            servicio.buscarFragmentos(ENFERMERO, pregunta);
+            assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, pregunta + " Paciente García, DNI 30.123.456"))
+                    .isInstanceOf(CampoInvalidoException.class);
+            embeddings.falla = new ProveedorIaException(Motivo.TIMEOUT, 0, 2);
+            assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, pregunta))
+                    .isInstanceOf(AsistenteNoDisponibleException.class);
+            embeddings.falla = null;
+            servicio.buscarFragmentos(ENFERMERO, pregunta);
+            servicio.buscarFragmentos(ENFERMERO, pregunta);
+            assertThatThrownBy(() -> servicio.buscarFragmentos(ENFERMERO, pregunta))
+                    .isInstanceOf(DemasiadosIntentosException.class);
+        } finally {
+            ((Logger) LoggerFactory.getLogger(AsistenteService.class)).detachAppender(logs);
+        }
+
+        List<String> mensajes = logs.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        assertThat(mensajes)
+                .anyMatch(m -> m.startsWith("Búsqueda de fragmentos:"))
+                .anyMatch(m -> m.contains("motivo=DATOS_PERSONALES"))
+                .anyMatch(m -> m.startsWith("Búsqueda de fragmentos sin proveedor:"))
+                .anyMatch(m -> m.startsWith("Pregunta rechazada por límite:"))
+                .allSatisfy(m -> assertThat(sinTexto(m)).as(m).isTrue());
+        assertThat(metricas.getMeters()).extracting(m -> m.getId().getName())
+                .contains("asistente.fragmentos", "asistente.fragmentos.duracion");
+        assertThat(metricas.getMeters()).flatExtracting(m -> m.getId().getTags()).extracting(Tag::getValue)
+                .allSatisfy(v -> assertThat(sinTexto(v)).as(v).isTrue());
+    }
+
     // --- Ayudas ---
+
+    /** Ninguna palabra de la pregunta, del fragmento ni del dato de paciente de los tests de logs. */
+    private static boolean sinTexto(String s) {
+        String t = s.toLowerCase(Locale.ROOT);
+        return List.of("filtro", "heladera", "martes", "cuánto", "garcía", "30.123.456").stream().noneMatch(t::contains);
+    }
+
+    private static ListAppender<ILoggingEvent> escucharLogs() {
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        ((Logger) LoggerFactory.getLogger(AsistenteService.class)).addAppender(appender);
+        return appender;
+    }
+
+    private double contadasFragmentos(String resultado) {
+        return metricas.counter("asistente.fragmentos", "resultado", resultado).count();
+    }
 
     private AsistenteService servicio(double umbral, int topK) {
         return servicio(true, umbral, topK);
