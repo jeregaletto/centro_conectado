@@ -21,13 +21,9 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from agente.app import MAXIMO_PREGUNTA, MENSAJE_FORMATO, MENSAJE_PREGUNTA_LARGA, MENSAJE_PREGUNTA_VACIA, error_json
-from agente.backend import MENSAJE_DATOS, MENSAJE_LIMITE, MENSAJE_SESION, RUTA_FRAGMENTOS
+from agente.backend import MENSAJE_DATOS, MENSAJE_DETECTOR, MENSAJE_LIMITE, MENSAJE_SESION, RUTA_FRAGMENTOS
 
-# El de DetectorDatosPersonales.MENSAJE (lo controla tests/test_contrato.py).
-MENSAJE_DETECTOR = (
-    "Sacá los datos del paciente de la pregunta (nombre, DNI, CUIL o número de historia clínica): el asistente "
-    "responde sobre los documentos del centro y no puede recibir datos de pacientes."
-)
+__all__ = ["MENSAJE_DETECTOR", "crear_backend_simulado", "buscar"]
 
 VENTANA_SEGUNDOS = 60
 

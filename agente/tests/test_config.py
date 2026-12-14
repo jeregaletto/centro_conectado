@@ -10,7 +10,7 @@ from agente.config import Config, ConfigInvalida
 def test_valores_por_defecto():
     c = Config.desde_entorno({})
     assert (c.max_busquedas, c.max_llamadas_modelo, c.plazo_segundos) == (2, 4, 30.0)
-    assert c.backend_url == "http://localhost:8080"
+    assert c.backend_url == "http://127.0.0.1:8080"
     assert c.gemini_api_key == ""
 
 

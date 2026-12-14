@@ -66,7 +66,10 @@ def crear_app(
     @asynccontextmanager
     async def ciclo(app: FastAPI) -> AsyncIterator[None]:
         async with (
-            httpx.AsyncClient(transport=transporte_backend) as cliente_backend,
+            # trust_env=False: el JWT va directo al backend configurado. Con el valor por defecto, httpx tomaría
+            # HTTP_PROXY/HTTPS_PROXY/ALL_PROXY (o el proxy del sistema en Windows) y el token pasaría por ese proxy.
+            # Un proxy obligatorio se configura explícito acá, no por variable de entorno.
+            httpx.AsyncClient(transport=transporte_backend, trust_env=False) as cliente_backend,
             httpx.AsyncClient(transport=transporte_modelo) as cliente_modelo,
         ):
             app.state.agente = Agente(

@@ -20,7 +20,8 @@ class ConfigInvalida(ValueError):
 
 @dataclass(frozen=True)
 class Config:
-    backend_url: str = "http://localhost:8080"
+    # Loopback por IP: "localhost" depende de cómo lo resuelva la máquina.
+    backend_url: str = "http://127.0.0.1:8080"
     # Búsquedas por pregunta, contando la primera (fija, con la pregunta literal). Cada una gasta un cupo del límite
     # de la persona en el backend (5 por minuto y 50 por día, compartido con el chat): con 2, una pregunta al agente
     # gasta como mucho 2. Más de 3 no se acepta.

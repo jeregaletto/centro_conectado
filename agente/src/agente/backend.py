@@ -29,6 +29,12 @@ MENSAJE_SESION = "Tu sesión no es válida o venció. Volvé a ingresar."
 MENSAJE_PERMISO = "Tu rol no tiene permiso para esta acción."
 MENSAJE_LIMITE = "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo."
 MENSAJE_NO_DISPONIBLE = "El asistente no está disponible, buscá en la biblioteca"
+# El de DetectorDatosPersonales.MENSAJE: llega en campos.pregunta de un 400 cuando la pregunta trae datos de un
+# paciente. El servidor MCP lo usa para pedir que no se reformule.
+MENSAJE_DETECTOR = (
+    "Sacá los datos del paciente de la pregunta (nombre, DNI, CUIL o número de historia clínica): el asistente "
+    "responde sobre los documentos del centro y no puede recibir datos de pacientes."
+)
 
 # Los errores que el agente devuelve tal cual. El 429 va aparte, con su Retry-After.
 _SE_PROPAGAN = {
