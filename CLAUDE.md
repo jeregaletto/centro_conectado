@@ -105,6 +105,9 @@ fija la misma `TZ`.
   nunca como filtro posterior: un fragmento que la persona no puede ver no llega al modelo.
 - Nunca datos de pacientes: ni campos, ni seeds, ni fixtures, ni ejemplos.
 - Los logs y métricas no llevan el texto de preguntas, respuestas ni fragmentos: solo ids, códigos y números.
+- Las trazas de Langfuse llevan solo metadata: ids internos, códigos de resultado, modelo, tokens, latencias,
+  similitudes y cantidades. Nunca el texto de preguntas, respuestas, fragmentos ni prompts: la captura de input
+  y output va apagada.
 - Nunca editar una migración aplicada (V1–V3). Un cambio de esquema es una migración nueva.
 - Nunca leer, mostrar, pedir ni commitear `backend/.env` ni ninguna key. Lo bloquean los `deny` de
   `.claude/settings.json` y el hook `.claude/hooks/bloquear-env.mjs`: no busques otra forma.
@@ -119,6 +122,9 @@ fija la misma `TZ`.
 - **Orquestación** (`biblioteca/asistente/AsistenteService`): habilitado (503) → límite (429) → detector de datos
   de pacientes (400) → embedding → búsqueda → umbral de similitud → modelo → validación de citas. Sin cita válida no
   hay respuesta.
+- **Fragmentos** (`POST /api/biblioteca/asistente/fragmentos`, para el agente): mismas barreras, el mismo
+  `LimiteConsultas` y el mismo `recuperar` que `/preguntar`, sin modelo. El proxy de Next responde 404: el agente
+  llama a Spring directo con el JWT. Requisito de la fase 3: el agente tiene un tope de búsquedas por pregunta.
 - **Proveedor**: interfaces en `ia/` (`ProveedorEmbeddings`, `ProveedorLlm`), implementación en `ia/gemini/`.
 - **Config**: `app.asistente.*` en `application.yml`. Solo el perfil `postgres` lo habilita e importa `.env`.
 - **UI**: `frontend-next/src/features/biblioteca/asistente/`.

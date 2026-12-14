@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-247%20en%20verde-0E7C66)
+![Tests](https://img.shields.io/badge/tests-264%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -176,14 +176,14 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**247 pruebas automáticas en verde** (más una que se saltea donde no se pueden crear enlaces simbólicos, como en Windows sin permisos):
+**274 pruebas automáticas.** **264 corren en CI** en cada push a `main` y en cada pull request: backend, integración y Vitest. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
-| Nivel | Herramienta | Cantidad | Qué cubre |
-|---|---|---|---|
-| Backend | JUnit 5 + MockMvc | 93 (+1 salteada) | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites, proveedor de IA y cálculo de la calibración. |
-| Integración | Testcontainers + PostgreSQL con pgvector | 41 | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoint del asistente y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 103 | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy, schemas Zod y el chat del asistente. |
-| Navegador real | Playwright (Chromium) | 10 | Ver el detalle abajo. |
+| Nivel | Herramienta | Cantidad | En CI | Qué cubre |
+|---|---|---|---|---|
+| Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
+| Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
+| Lógica del frontend | Vitest | 106 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
@@ -451,11 +451,11 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Buzón | `POST /buzon` · `GET /buzon/mios` · `GET /buzon/seguimiento/{codigo}` · `GET /buzon/gestion` · `POST /buzon/{id}/responder` |
 | Directorio | `GET /directorio?q=` · `GET /sectores` · `GET /a-quien-acudir` |
 | Biblioteca | `GET/POST /biblioteca` · `PUT /biblioteca/{id}` · `POST /biblioteca/{id}/renovar` · `GET /biblioteca/documentos/{id}/pdf` |
-| Asistente | `POST /biblioteca/asistente` · `GET /biblioteca/asistente/estado` |
+| Asistente | `POST /biblioteca/asistente` · `GET /biblioteca/asistente/estado` · `POST /biblioteca/asistente/fragmentos` (solo para el agente: comparte el límite de preguntas y el proxy de Next responde 404) |
 | Notificaciones | `GET /notificaciones` · `GET /notificaciones/contador` · `POST /notificaciones/{id}/leida` · `POST /notificaciones/leer-todas` |
 | Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/sectores/{id}/referente` |
 
-Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido.
+Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) trae además `Retry-After`, con los segundos que faltan para poder volver a preguntar.
 
 ## Estructura del repositorio
 
