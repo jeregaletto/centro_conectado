@@ -42,7 +42,10 @@ public class LimiteConsultas {
         this.porDia = limites.porDia();
     }
 
-    /** Anota una pregunta del usuario o, si ya llegó a un límite, responde 429 sin anotarla. */
+    /**
+     * Anota una pregunta del usuario o, si ya llegó a un límite, responde 429 sin anotarla, con los segundos que
+     * faltan para poder volver a preguntar (Retry-After).
+     */
     public void registrar(long usuarioId) {
         Instant ahora = clock.instant();
         LocalDate hoy = LocalDate.now(clock);
@@ -57,16 +60,26 @@ public class LimiteConsultas {
                 r.delDia = 0;
             }
             if (r.delDia >= porDia) {
+                // El cupo diario vuelve a la medianoche del centro.
+                Instant manana = hoy.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
                 throw new DemasiadosIntentosException("Llegaste a las " + porDia + " preguntas de hoy al asistente. "
-                        + "Mañana podés seguir; mientras tanto, buscá en la biblioteca.");
+                        + "Mañana podés seguir; mientras tanto, buscá en la biblioteca.", segundosHasta(manana, ahora));
             }
             if (r.ultimoMinuto.size() >= porMinuto) {
+                // Se libera un lugar cuando la pregunta más vieja de la ventana cumple un minuto.
+                Instant libre = r.ultimoMinuto.peekFirst().plus(VENTANA);
                 throw new DemasiadosIntentosException(
-                        "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo.");
+                        "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo.", segundosHasta(libre, ahora));
             }
             r.ultimoMinuto.addLast(ahora);
             r.delDia++;
         }
+    }
+
+    /** Segundos enteros hasta ese instante para Retry-After: redondea para arriba y nunca da menos de 1. */
+    static long segundosHasta(Instant cuando, Instant ahora) {
+        long milisegundos = Duration.between(ahora, cuando).toMillis();
+        return Math.max(1, Math.ceilDiv(milisegundos, 1000));
     }
 
     /** Solo para tests: empieza de cero. */

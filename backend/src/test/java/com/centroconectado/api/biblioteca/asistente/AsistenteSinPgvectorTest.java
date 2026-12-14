@@ -44,6 +44,15 @@ class AsistenteSinPgvectorTest {
                 .andExpect(jsonPath("$.mensaje").value(AsistenteNoDisponibleException.MENSAJE));
     }
 
+    @Test
+    void laBusquedaDeFragmentosTambienResponde503ConMensajeClaro() throws Exception {
+        mvc.perform(post("/api/biblioteca/asistente/fragmentos").header(HttpHeaders.AUTHORIZATION, token("enfermero"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("pregunta", "¿Qué hago si falta personal?"))))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.mensaje").value(AsistenteNoDisponibleException.MENSAJE));
+    }
+
     private String token(String usuario) throws Exception {
         String body = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usuario", usuario, "password", DataSeeder.PASSWORD_DEMO))))
