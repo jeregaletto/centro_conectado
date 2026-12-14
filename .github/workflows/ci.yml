@@ -98,8 +98,10 @@ jobs:
           cache: pip
           cache-dependency-path: agente/requirements-dev.txt
 
-      - run: python -m pip install -r requirements-dev.txt
-      - run: python -m pip install --no-deps -e .
+      # Versiones exactas con los sha256 de PyPI: pip falla si un archivo no coincide o si falta un hash.
+      - run: python -m pip install --require-hashes -r requirements-dev.txt
+      # setuptools ya viene del lockfile (con hash): sin aislamiento, el build no baja nada sin verificar.
+      - run: python -m pip install --no-deps --no-build-isolation -e .
       # Backend y modelo simulados: sin Java, sin red externa y sin key. test_contrato lee los DTO y mensajes de
-      # backend/src, por eso corre en el mismo checkout.
+      # backend/src, por eso corre en el mismo checkout. Incluye el servidor MCP (en memoria y por stdio).
       - run: python -m pytest

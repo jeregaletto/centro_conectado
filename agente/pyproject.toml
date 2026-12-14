@@ -14,6 +14,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# El servidor MCP (python -m agente.servidor_mcp) corre en la máquina de quien lo usa: el agente desplegado no lo
+# necesita. La 2.x del SDK (que pasa a httpx2) queda como decisión aparte.
+mcp = ["mcp>=1.30,<2"]
 dev = ["pytest>=9,<10"]
 
 [tool.setuptools.packages.find]

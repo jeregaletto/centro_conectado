@@ -9,6 +9,7 @@ from pathlib import Path
 from agente import agente as nucleo
 from agente import app, backend
 from agente.agente import Fuente, Respuesta
+from agente.servidor_mcp.servidor import ESQUEMA_SALIDA
 from tests.soporte import backend_simulado
 from tests.soporte.guion import fragmento
 
@@ -68,6 +69,15 @@ def test_las_fuentes_son_fuente_dto():
     assert list(app.fuente_json(Fuente(1, "t", "v", 1, "e", False))) == campos
 
 
+def test_el_esquema_de_salida_del_mcp_es_la_respuesta_del_agente():
+    # El outputSchema es estricto (additionalProperties: false): un campo nuevo en Java tiene que llegar acá también.
+    respuesta = componentes("biblioteca/dto/RespuestaAsistenteDto.java", "RespuestaAsistenteDto")
+    fuente = componentes("biblioteca/dto/FuenteDto.java", "FuenteDto")
+    assert list(ESQUEMA_SALIDA["properties"]) == ESQUEMA_SALIDA["required"] == [*respuesta, "parcial"]
+    items = ESQUEMA_SALIDA["properties"]["fuentes"]["items"]
+    assert list(items["properties"]) == items["required"] == fuente
+
+
 def test_los_errores_son_error_response():
     campos = componentes("common/exception/ErrorResponse.java", "ErrorResponse")
     assert list(app.error_json(400, "m", "/preguntar")) == campos
@@ -97,6 +107,7 @@ def test_mensajes_fijos_del_backend():
     assert literal_en("security/RestAccessDeniedHandler.java", backend.MENSAJE_PERMISO)
 
 
-def test_el_backend_simulado_usa_el_mensaje_del_detector():
+def test_el_mensaje_del_detector():
     detector = constante("biblioteca/asistente/DetectorDatosPersonales.java", "MENSAJE")
-    assert detector == backend_simulado.MENSAJE_DETECTOR
+    assert detector == backend.MENSAJE_DETECTOR
+    assert backend_simulado.MENSAJE_DETECTOR is backend.MENSAJE_DETECTOR

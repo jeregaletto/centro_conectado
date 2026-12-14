@@ -10,7 +10,8 @@ Biblioteca. El código, los comentarios y los textos están en español. Más co
 - **Base**: PostgreSQL 16 + pgvector. H2 en los perfiles `dev` y `test`.
 - **Frontend** (`frontend-next/`): Node 22, Next.js 16 (App Router, Cache Components), React 19,
   TypeScript strict, Tailwind, Zod, Zustand, ESLint, Vitest, Playwright.
-- **Agente** (`agente/`): Python 3.12, FastAPI, httpx, pytest. Busca en el backend y redacta con Gemini.
+- **Agente** (`agente/`): Python 3.12, FastAPI, httpx, pytest. Busca en el backend y redacta con Gemini. Incluye
+  un servidor MCP (SDK `mcp` 1.x; la 2.x, que pasa a httpx2, es una decisión aparte).
 - **IA**: Gemini por HTTP, sin SDK (backend y agente). Modelos y parámetros en `application.yml` (`app.asistente`)
   y en las variables de entorno del agente (`agente/src/agente/config.py`).
 - Versiones exactas: ver `backend/pom.xml`, `frontend-next/package.json` y `agente/requirements-dev.txt`. No las
@@ -57,14 +58,20 @@ npm run test:e2e   # playwright (necesita el backend levantado)
 ### Agente (desde `agente/`, con un venv en `agente/.venv`)
 
 ```bash
-python -m pip install -r requirements-dev.txt && python -m pip install --no-deps -e .
+python -m pip install --require-hashes -r requirements-dev.txt
+python -m pip install --no-deps --no-build-isolation -e .
 python -m pytest                       # todo con backend y modelo simulados: sin Java, red ni key
 python -m pytest tests/test_agente.py  # un archivo
 python -m tests.soporte.simulacion     # agente + backend simulado en puertos locales (18090 y 18080)
 python -m agente                       # el agente real, http://127.0.0.1:8090 (usa GEMINI_API_KEY)
+python -m agente.servidor_mcp          # servidor MCP por stdio (usa CENTRO_CONECTADO_JWT)
 ```
 
-`python -m agente` llama a Gemini con la key del entorno: no lo corras sin pedido.
+`python -m agente` llama a Gemini con la key del entorno: no lo corras sin pedido. `CENTRO_CONECTADO_JWT` es una
+credencial: nunca la leas, muestres ni pidas.
+
+`requirements-dev.txt` es un lockfile con los sha256 de PyPI: no se edita a mano, se regenera con
+`scripts/fijar_dependencias.py` (ver su docstring). Nunca `--trusted-host`, nunca sin `--require-hashes`.
 
 ### Demo (Windows)
 
@@ -106,8 +113,11 @@ fija la misma `TZ`.
 
 - `app.py` (FastAPI: `POST /preguntar`, `GET /salud`), `agente.py` (el ciclo), `backend.py` (cliente de
   `/fragmentos`), `modelo.py` (contrato con el modelo), `gemini.py`, `traza.py`, `config.py` (solo entorno).
-- Tests en `agente/tests/`; dobles en `tests/soporte/` (backend simulado, modelos con guion). `test_contrato.py`
-  lee los DTO y mensajes de `backend/src`: si cambia uno de Java, cambia el del agente.
+- `servidor_mcp/`: `__main__.py` (arranque), `bloqueo_env.py` (auditoría que corta la apertura de `.env`),
+  `servidor.py` (la herramienta `preguntar_biblioteca`, con el `Server` de bajo nivel del SDK; nunca FastMCP).
+- Tests en `agente/tests/`; dobles en `tests/soporte/` (backend simulado, modelos con guion, agente con guion, red
+  local con proxy espía). `test_contrato.py` lee los DTO y mensajes de `backend/src`: si cambia uno de Java, cambia
+  el del agente.
 
 ## Convenciones
 
@@ -152,6 +162,12 @@ fija la misma `TZ`.
   de llamadas (4) aplicado por código → validación de citas. Ante un 429 nunca espera ni reintenta: en la primera
   búsqueda devuelve 429 con el mismo `Retry-After`; en una posterior responde con lo que ya tiene y `parcial: true`
   (sin fragmentos, 429). Un 400 corta: nunca reformula para esquivar el detector.
+- **Servidor MCP** (`agente/src/agente/servidor_mcp/`): una sola herramienta, que llama al `POST /preguntar` del
+  agente. El JWT viene de `CENTRO_CONECTADO_JWT` y va solo al agente configurado, que lo reenvía solo a su backend:
+  sin redirecciones, sin proxies del entorno (`trust_env=False`, también en el cliente del agente hacia el backend) y
+  http solo para loopback. Con un token vencido, mal formado o ausente no llama a nadie. El bloqueo de `.env` se
+  instala antes de importar el SDK: no lo saques ni reordenes los imports de `__main__.py` (lo controla
+  `test_bloqueo_env.py`).
 - **Proveedor**: interfaces en `ia/` (`ProveedorEmbeddings`, `ProveedorLlm`), implementación en `ia/gemini/`.
 - **Config**: `app.asistente.*` en `application.yml`. Solo el perfil `postgres` lo habilita e importa `.env`.
 - **UI**: `frontend-next/src/features/biblioteca/asistente/`.
