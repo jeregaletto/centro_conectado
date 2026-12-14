@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-264%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-404%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -28,6 +28,7 @@
 - [Puesta en marcha local](#puesta-en-marcha-local)
 - [Demo del asistente](#demo-del-asistente)
 - [Evals del asistente](#evals-del-asistente)
+- [Agente de la Biblioteca](#agente-de-la-biblioteca)
 - [Despliegue en producción](#despliegue-en-producción)
 - [API](#api)
 - [Estructura del repositorio](#estructura-del-repositorio)
@@ -142,7 +143,8 @@ flowchart LR
 | Frontend | **Next.js 16** (App Router, Cache Components), **React 19**, **TypeScript strict** | Render en servidor, rutas protegidas y streaming. Sin `any` en todo el código. |
 | Estilos | **Tailwind CSS 4** con paleta propia y tipografía **Atkinson Hyperlegible** | Fuente diseñada para baja visión, con contraste AA. |
 | Estado y formularios | **Zustand** (solo sesión y contador), **Zod** (validación) | Los mensajes de Zod son idénticos a los del backend: el error se ve igual venga de donde venga. |
-| Pruebas | **JUnit + MockMvc**, **Vitest**, **Playwright** | Del servicio a la pantalla, contra el sistema real. |
+| Agente | **Python 3.12, FastAPI**, httpx | Servicio aparte para el agente de la Biblioteca. Habla con el backend solo por HTTP, con el JWT de la persona, y con Gemini por HTTP, sin SDK, igual que el backend. |
+| Pruebas | **JUnit + MockMvc**, **Vitest**, **Playwright**, **pytest** | Del servicio a la pantalla, contra el sistema real. |
 
 ### Organización del código
 
@@ -176,13 +178,14 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**274 pruebas automáticas.** **264 corren en CI** en cada push a `main` y en cada pull request: backend, integración y Vitest. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**414 pruebas automáticas.** **404 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
 | Lógica del frontend | Vitest | 106 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Agente | pytest | 140 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. |
 | Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
@@ -193,7 +196,7 @@ Los escenarios de Playwright:
 - **Referente de Enfermería** publica para su sector. Si se manipula el formulario para publicar en Kinesiología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
-**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build. Playwright y el nivel 2 de los evals se corren a mano.
+**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest. Playwright y el nivel 2 de los evals se corren a mano.
 
 ## Puesta en marcha local
 
@@ -385,6 +388,18 @@ Las dos clases se solapan: las respondibles empiezan en 0.622 y las sin respuest
 
 **Encontrar el documento correcto no es encontrar la respuesta.** La búsqueda acertó el documento en las 15 preguntas respondibles, pero en "se rompió un andador" la sección con la respuesta quedó debajo del umbral y solo llegó al modelo otra parte del mismo texto. El recall por documento no lo detecta. Queda por probar: medirlo por fragmento y revisar cómo se cortan los documentos.
 
+## Agente de la Biblioteca
+
+Un servicio aparte en Python (`agente/`, FastAPI) que responde preguntas de la Biblioteca y puede buscar más de una vez. No tiene acceso propio a los documentos. Llama a `POST /api/biblioteca/asistente/fragmentos` con el JWT de la persona, así que ve exactamente lo mismo que el asistente, con los permisos dentro del SQL. Responde en `POST /preguntar` con el mismo formato que el asistente, más `parcial`.
+
+- **Primera búsqueda fija:** usa la pregunta tal cual y va antes de cualquier modelo. Así el límite (429) y el detector de datos de pacientes (400) del backend actúan antes de que la pregunta llegue a Gemini.
+- **Topes aplicados por código:** como mucho 2 búsquedas por pregunta, la literal incluida, y 4 llamadas al modelo. Cada búsqueda gasta un cupo del límite de la persona (5 por minuto y 50 por día, compartido con el chat), así que una pregunta al agente gasta 2 como máximo. Una consulta repetida no se manda.
+- **429 sin esperas ni reintentos:** si la primera búsqueda choca con el límite, el agente responde 429 con el mismo `Retry-After`. Si choca una posterior, responde con los fragmentos que ya tenía y marca `"parcial": true`, para que la pantalla avise que la respuesta es parcial. Si no tenía ninguno, devuelve el 429.
+- **Las mismas citas que el asistente:** solo cuentan los fragmentos recibidos en esa pregunta. Sin una cita válida, responde "No encontré eso en los documentos del centro."
+- **Trazas solo con metadatos:** búsquedas, resultados, similitudes, Retry-After, modelo y tokens. Un test comprueba que la pregunta, las consultas del modelo, los fragmentos, la respuesta y el token nunca aparecen en los logs ni en las trazas.
+
+Se prueba sin Java, sin red y sin key. `python -m tests.soporte.simulacion` (desde `agente/`) levanta el agente y un backend simulado en puertos locales y corre una tanda de preguntas. El backend simulado tiene el mismo contrato y las mismas barreras que el real. Para que el contrato no se desvíe, un test lee los DTO y los mensajes del backend en Java.
+
 ## Despliegue en producción
 
 El sistema está pensado para el servidor de un centro de salud: dos procesos y una base PostgreSQL, sin servicios externos pagos.
@@ -466,13 +481,16 @@ centro-conectado/
 │   ├── src/main/resources/db/migration/   migraciones Flyway versionadas
 │   ├── src/test/                    pruebas de punta a punta de la API
 │   └── docker-compose.yml           PostgreSQL 16 para desarrollo
-└── frontend-next/                   Web app · Next.js 16 · TypeScript
-    ├── app/                         rutas: (publico)/login, (app)/* protegidas, api/session, api/proxy
-    ├── proxy.ts                     protección de rutas por cookie
-    ├── src/lib/                     cliente HTTP, permisos, fechas, tipos de la API
-    ├── src/features/                una carpeta por pantalla (componentes + schema Zod)
-    ├── src/components/ui/           sistema de componentes accesibles
-    └── tests/                       unit (Vitest) · e2e (Playwright) + capturas
+├── frontend-next/                   Web app · Next.js 16 · TypeScript
+│   ├── app/                         rutas: (publico)/login, (app)/* protegidas, api/session, api/proxy
+│   ├── proxy.ts                     protección de rutas por cookie
+│   ├── src/lib/                     cliente HTTP, permisos, fechas, tipos de la API
+│   ├── src/features/                una carpeta por pantalla (componentes + schema Zod)
+│   ├── src/components/ui/           sistema de componentes accesibles
+│   └── tests/                       unit (Vitest) · e2e (Playwright) + capturas
+└── agente/                          Agente de la Biblioteca · Python 3.12 · FastAPI
+    ├── src/agente/                  API, ciclo del agente, cliente del backend, Gemini, trazas
+    └── tests/                       pytest · backend simulado y modelos con guion
 ```
 
 ## Hoja de ruta

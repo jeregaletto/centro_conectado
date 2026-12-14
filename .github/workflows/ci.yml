@@ -79,3 +79,27 @@ jobs:
       - run: npm test
       # Sin Playwright por ahora: los e2e necesitan el backend levantado.
       - run: npm run build
+
+  agente:
+    name: Agente
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: agente
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: agente/requirements-dev.txt
+
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install --no-deps -e .
+      # Backend y modelo simulados: sin Java, sin red externa y sin key. test_contrato lee los DTO y mensajes de
+      # backend/src, por eso corre en el mismo checkout.
+      - run: python -m pytest

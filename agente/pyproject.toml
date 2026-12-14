@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "centro-conectado-agente"
+version = "0.1.0"
+description = "Agente de la Biblioteca de Centro Conectado: busca fragmentos en el backend y redacta con citas."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn>=0.57,<1",
+    "httpx>=0.29,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# "." para importar tests.soporte (backend simulado y modelos de prueba).
+pythonpath = ["."]
+addopts = "-q"
+filterwarnings = [
+    # Starlette 1.10 avisa que su TestClient con httpx está deprecado y sugiere httpx2. httpx2 no se suma sin
+    # revisarlo antes: se silencia solo este mensaje de esta clase, y cualquier otro aviso sigue a la vista.
+    # Sacarlo cuando se decida el cliente de pruebas.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",
+]
