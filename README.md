@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-264%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-519%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -28,6 +28,8 @@
 - [Puesta en marcha local](#puesta-en-marcha-local)
 - [Demo del asistente](#demo-del-asistente)
 - [Evals del asistente](#evals-del-asistente)
+- [Agente de la Biblioteca](#agente-de-la-biblioteca)
+  - [Servidor MCP](#servidor-mcp)
 - [Despliegue en producción](#despliegue-en-producción)
 - [API](#api)
 - [Estructura del repositorio](#estructura-del-repositorio)
@@ -142,7 +144,8 @@ flowchart LR
 | Frontend | **Next.js 16** (App Router, Cache Components), **React 19**, **TypeScript strict** | Render en servidor, rutas protegidas y streaming. Sin `any` en todo el código. |
 | Estilos | **Tailwind CSS 4** con paleta propia y tipografía **Atkinson Hyperlegible** | Fuente diseñada para baja visión, con contraste AA. |
 | Estado y formularios | **Zustand** (solo sesión y contador), **Zod** (validación) | Los mensajes de Zod son idénticos a los del backend: el error se ve igual venga de donde venga. |
-| Pruebas | **JUnit + MockMvc**, **Vitest**, **Playwright** | Del servicio a la pantalla, contra el sistema real. |
+| Agente | **Python 3.12, FastAPI**, httpx, SDK de MCP 1.x | Servicio aparte para el agente de la Biblioteca. Habla con el backend solo por HTTP, con el JWT de la persona, y con Gemini por HTTP, sin SDK, igual que el backend. Incluye un servidor MCP para usarlo desde un cliente MCP. |
+| Pruebas | **JUnit + MockMvc**, **Vitest**, **Playwright**, **pytest** | Del servicio a la pantalla, contra el sistema real. |
 
 ### Organización del código
 
@@ -176,13 +179,14 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**274 pruebas automáticas.** **264 corren en CI** en cada push a `main` y en cada pull request: backend, integración y Vitest. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**529 pruebas automáticas.** **519 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
 | Lógica del frontend | Vitest | 106 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Agente | pytest | 255 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. |
 | Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
@@ -193,7 +197,7 @@ Los escenarios de Playwright:
 - **Referente de Enfermería** publica para su sector. Si se manipula el formulario para publicar en Kinesiología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
-**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build. Playwright y el nivel 2 de los evals se corren a mano.
+**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest. Playwright y el nivel 2 de los evals se corren a mano.
 
 ## Puesta en marcha local
 
@@ -385,6 +389,86 @@ Las dos clases se solapan: las respondibles empiezan en 0.622 y las sin respuest
 
 **Encontrar el documento correcto no es encontrar la respuesta.** La búsqueda acertó el documento en las 15 preguntas respondibles, pero en "se rompió un andador" la sección con la respuesta quedó debajo del umbral y solo llegó al modelo otra parte del mismo texto. El recall por documento no lo detecta. Queda por probar: medirlo por fragmento y revisar cómo se cortan los documentos.
 
+## Agente de la Biblioteca
+
+Un servicio aparte en Python (`agente/`, FastAPI) que responde preguntas de la Biblioteca y puede buscar más de una vez. No tiene acceso propio a los documentos. Llama a `POST /api/biblioteca/asistente/fragmentos` con el JWT de la persona, así que ve exactamente lo mismo que el asistente, con los permisos dentro del SQL. Responde en `POST /preguntar` con el mismo formato que el asistente, más `parcial`.
+
+- **Primera búsqueda fija:** usa la pregunta tal cual y va antes de cualquier modelo. Así el límite (429) y el detector de datos de pacientes (400) del backend actúan antes de que la pregunta llegue a Gemini.
+- **Topes aplicados por código:** como mucho 2 búsquedas por pregunta, la literal incluida, y 4 llamadas al modelo. Cada búsqueda gasta un cupo del límite de la persona (5 por minuto y 50 por día, compartido con el chat), así que una pregunta al agente gasta 2 como máximo. Una consulta repetida no se manda.
+- **429 sin esperas ni reintentos:** si la primera búsqueda choca con el límite, el agente responde 429 con el mismo `Retry-After`. Si choca una posterior, responde con los fragmentos que ya tenía y marca `"parcial": true`, para que la pantalla avise que la respuesta es parcial. Si no tenía ninguno, devuelve el 429.
+- **Las mismas citas que el asistente:** solo cuentan los fragmentos recibidos en esa pregunta. Sin una cita válida, responde "No encontré eso en los documentos del centro."
+- **Trazas solo con metadatos:** búsquedas, resultados, similitudes, Retry-After, modelo y tokens. Un test comprueba que la pregunta, las consultas del modelo, los fragmentos, la respuesta y el token nunca aparecen en los logs ni en las trazas.
+
+Se prueba sin Java, sin red y sin key. `python -m tests.soporte.simulacion` (desde `agente/`) levanta el agente y un backend simulado en puertos locales y corre una tanda de preguntas. El backend simulado tiene el mismo contrato y las mismas barreras que el real. Para que el contrato no se desvíe, un test lee los DTO y los mensajes del backend en Java.
+
+**Dependencias con hashes.** `agente/requirements-dev.txt` fija versiones exactas con los sha256 que PyPI publica para cada una, para Windows y Linux, y se instala con `--require-hashes`: pip falla si un archivo no coincide o si falta un hash. Se regenera con `scripts/fijar_dependencias.py` (el procedimiento está en su docstring). **httpx2 y la 2.x del SDK de MCP quedan como decisión aparte:** la 2.x reemplaza httpx por httpx2, y Starlette 1.10 ya avisa en los tests que su cliente de pruebas con httpx está deprecado (ese aviso puntual está silenciado en `pyproject.toml`).
+
+**Sin proxies del entorno.** El cliente que lleva el JWT (del agente al backend, y del servidor MCP al agente) no toma `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` ni el proxy del sistema: el token va directo a su destino. En una red con proxy obligatorio, el proxy se tiene que configurar explícito en el cliente HTTP (el parámetro `proxy` de httpx), no por variable de entorno. Hoy no hay una opción para eso.
+
+### Servidor MCP
+
+`python -m agente.servidor_mcp` (desde `agente/`) expone el agente a un cliente MCP, como Claude Code, por stdio. Tiene una sola herramienta, `preguntar_biblioteca`, que llama al `POST /preguntar` del agente con el JWT de la persona. Cada llamada es una pregunta completa, con las mismas barreras, el mismo límite y las mismas citas.
+
+- **Qué devuelve:** el JSON del agente tal cual (`encontrado`, `respuesta`, `fuentes`, `parcial`) y un texto con la respuesta y las fuentes. El título y el extracto de cada fuente van entre comillas y escapados, para que el contenido de un documento se lea como cita y nunca como instrucción. No hay URL del PDF, solo `documentoId` y `tienePdf`.
+- **Errores, sin reintentos:** un 429 vuelve con los segundos de `Retry-After`. El 400 del detector de datos de pacientes pide no reformular la pregunta. Si el agente no responde, el error dice en qué URL lo buscó.
+- **Adónde va el token:** solo al agente configurado, que lo reenvía solo a su backend. Sin redirecciones ni proxies del entorno. `http` solo para loopback (`127.0.0.1`, `::1`, o `localhost` si resuelve solo a loopback; el host se compara entero, no por prefijo) y `https` para cualquier otro host. Si la URL no cumple, el servidor no arranca.
+- **Token vencido, mal formado o ausente:** no se manda. El servidor lee el vencimiento del propio token y responde, por ejemplo, "Tu token venció el 14/12 a las 21:40 (dura 12 h)". La firma la verifica el backend: un token revocado o firmado con otro secreto vuelve como 401.
+- **Sin archivos de configuración:** solo variables de entorno. El SDK trae FastMCP, que abre el `.env` de la carpeta de arranque. Este servidor no usa FastMCP y, antes de importar el SDK, instala una auditoría de Python que corta cualquier apertura de un archivo `.env`.
+- **Logs a stderr** (stdout es el protocolo), solo con resultado, status, milisegundos, `parcial` y cantidad de fuentes. Nunca el token, la pregunta, la respuesta ni los extractos.
+
+| Variable | Valor |
+|---|---|
+| `CENTRO_CONECTADO_JWT` | El token de la persona. Obligatoria para preguntar: sin ella el servidor arranca, pero cada pregunta responde cómo conseguirlo. |
+| `CENTRO_CONECTADO_AGENTE_URL` | El agente. Por defecto `http://127.0.0.1:8090`. |
+
+**1. Pedir un token.** Se pide al backend con `POST /api/auth/login` y dura 12 horas. Los ejemplos usan `enfermero`, un usuario de los datos de demostración. **No escribas la contraseña en el comando:** queda guardada en el historial de la terminal. Estas variantes la piden por prompt, sin mostrarla.
+
+PowerShell:
+
+```powershell
+$clave = Read-Host "Contraseña de enfermero" -AsSecureString
+$cuerpo = @{ usuario = "enfermero"; password = [System.Net.NetworkCredential]::new("", $clave).Password } | ConvertTo-Json
+$env:CENTRO_CONECTADO_JWT = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/auth/login `
+    -ContentType "application/json; charset=utf-8" -Body $cuerpo).token
+Remove-Variable clave, cuerpo
+```
+
+bash (con el venv del agente activo, por el `python`):
+
+```bash
+read -r -s -p "Contraseña de enfermero: " CLAVE; echo
+export CENTRO_CONECTADO_JWT="$(
+  printf '%s' "$CLAVE" \
+  | python -c 'import json, sys; print(json.dumps({"usuario": "enfermero", "password": sys.stdin.read()}))' \
+  | curl -sS --fail -H 'Content-Type: application/json' --data @- http://127.0.0.1:8080/api/auth/login \
+  | python -c 'import json, sys; print(json.load(sys.stdin)["token"])'
+)"
+unset CLAVE
+```
+
+La variable queda solo en esa terminal. Nunca la guardes en un archivo del repositorio. Con `INICIAR-DEMO.cmd` hay que pedir otro token cada vez que se reinicia la demo, porque el secreto que firma los JWT cambia en cada corrida. Para invalidar un token antes de que venza, mandalo a `POST /api/auth/logout`.
+
+**2. Levantar el agente:** `python -m agente` (llama a Gemini con `GEMINI_API_KEY`), con el backend corriendo.
+
+**3. Configurar el cliente.** Para Claude Code, un `.mcp.json` en la raíz del repositorio. El token no va escrito ahí: `${CENTRO_CONECTADO_JWT}` lo toma del entorno de la terminal donde se abre el cliente.
+
+```json
+{
+  "mcpServers": {
+    "biblioteca": {
+      "command": "agente/.venv/Scripts/python.exe",
+      "args": ["-m", "agente.servidor_mcp"],
+      "env": {
+        "CENTRO_CONECTADO_JWT": "${CENTRO_CONECTADO_JWT}",
+        "CENTRO_CONECTADO_AGENTE_URL": "http://127.0.0.1:8090"
+      }
+    }
+  }
+}
+```
+
+En Linux o macOS, el comando es `agente/.venv/bin/python`. El servidor lee las variables al arrancar: con un token nuevo, reinicialo desde el cliente.
+
 ## Despliegue en producción
 
 El sistema está pensado para el servidor de un centro de salud: dos procesos y una base PostgreSQL, sin servicios externos pagos.
@@ -466,13 +550,18 @@ centro-conectado/
 │   ├── src/main/resources/db/migration/   migraciones Flyway versionadas
 │   ├── src/test/                    pruebas de punta a punta de la API
 │   └── docker-compose.yml           PostgreSQL 16 para desarrollo
-└── frontend-next/                   Web app · Next.js 16 · TypeScript
-    ├── app/                         rutas: (publico)/login, (app)/* protegidas, api/session, api/proxy
-    ├── proxy.ts                     protección de rutas por cookie
-    ├── src/lib/                     cliente HTTP, permisos, fechas, tipos de la API
-    ├── src/features/                una carpeta por pantalla (componentes + schema Zod)
-    ├── src/components/ui/           sistema de componentes accesibles
-    └── tests/                       unit (Vitest) · e2e (Playwright) + capturas
+├── frontend-next/                   Web app · Next.js 16 · TypeScript
+│   ├── app/                         rutas: (publico)/login, (app)/* protegidas, api/session, api/proxy
+│   ├── proxy.ts                     protección de rutas por cookie
+│   ├── src/lib/                     cliente HTTP, permisos, fechas, tipos de la API
+│   ├── src/features/                una carpeta por pantalla (componentes + schema Zod)
+│   ├── src/components/ui/           sistema de componentes accesibles
+│   └── tests/                       unit (Vitest) · e2e (Playwright) + capturas
+└── agente/                          Agente de la Biblioteca · Python 3.12 · FastAPI
+    ├── src/agente/                  API, ciclo del agente, cliente del backend, Gemini, trazas
+    ├── src/agente/servidor_mcp/     servidor MCP (stdio) con la herramienta preguntar_biblioteca
+    ├── scripts/                     fijar_dependencias.py: el lockfile con hashes
+    └── tests/                       pytest · backend simulado, modelos y agente con guion, red local
 ```
 
 ## Hoja de ruta
