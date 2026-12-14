@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Una corrida nueva de la misma rama cancela la anterior (en un PR, head_ref es la rama de origen).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # PALIATIVO, no solución: tapa el desfase entre Hibernate y el JDBC directo. Con hibernate.jdbc.time_zone en
+    # Buenos Aires, Hibernate corre los LocalDateTime según la zona de la JVM y el JDBC directo (la búsqueda del
+    # asistente, los tests) no. Con la JVM en UTC, la del runner, el listado y el asistente difieren 3 h en la
+    # vigencia de los documentos y falla PermisosAsistenteIT. Se saca cuando se arregle la persistencia, fase
+    # obligatoria antes del deploy (fase 6).
+    env:
+      TZ: America/Argentina/Buenos_Aires
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Unitarios (surefire), ITs con Testcontainers (failsafe; el runner trae Docker) y evals nivel 1, que usan
+      # los embeddings guardados en el repo. Sin key: el perfil test nunca llama a Gemini. El nivel 2 (EvalsGemini)
+      # solo corre con -Devals.gemini=true, a mano.
+      - name: mvn verify
+        run: mvn -B -ntp verify
+
+      - name: Subir el reporte de evals nivel 1
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evals-nivel1-recuperacion
+          path: backend/target/evals/nivel1-recuperacion.md
+          if-no-files-found: warn
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend-next
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-next/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      # Sin Playwright por ahora: los e2e necesitan el backend levantado.
+      - run: npm run build
