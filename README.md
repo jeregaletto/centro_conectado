@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-551%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-554%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -179,13 +179,13 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**561 pruebas automáticas.** **551 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**564 pruebas automáticas.** **554 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 106 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Lógica del frontend | Vitest | 109 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
 | Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
@@ -395,7 +395,7 @@ Un servicio aparte en Python (`agente/`, FastAPI) que responde preguntas de la B
 
 - **Primera búsqueda fija:** usa la pregunta tal cual y va antes de cualquier modelo. Así el límite (429) y el detector de datos de pacientes (400) del backend actúan antes de que la pregunta llegue a Gemini.
 - **Topes aplicados por código:** como mucho 2 búsquedas por pregunta, la literal incluida, y 4 llamadas al modelo. Cada búsqueda gasta un cupo del límite de la persona (5 por minuto y 50 por día, compartido con el chat), así que una pregunta al agente gasta 2 como máximo. Una consulta repetida no se manda.
-- **429 sin esperas ni reintentos:** si la primera búsqueda choca con el límite, el agente responde 429 con el mismo `Retry-After`. Si choca una posterior, responde con los fragmentos que ya tenía y marca `"parcial": true`, para que la pantalla avise que la respuesta es parcial. Si no tenía ninguno, devuelve el 429.
+- **429 sin esperas ni reintentos:** si la primera búsqueda choca con el límite, el agente responde 429 con el mismo `Retry-After`. Si choca una posterior, responde con los fragmentos que ya tenía y marca `"parcial": true`, para que la pantalla avise que la respuesta es parcial. Si no tenía ninguno, devuelve el 429. El chat de la Biblioteca ya muestra ese aviso si recibe el campo, pero hoy le pregunta al asistente del backend, que no lo manda: se va a ver cuando el chat use el agente.
 - **Las mismas citas que el asistente:** solo cuentan los fragmentos recibidos en esa pregunta. Sin una cita válida, responde "No encontré eso en los documentos del centro."
 - **Trazas solo con metadatos:** búsquedas, resultados, similitudes, Retry-After, modelo y tokens. Un test comprueba que la pregunta, las consultas del modelo, los fragmentos, la respuesta y el token nunca aparecen en los logs ni en las trazas.
 
