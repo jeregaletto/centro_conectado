@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
@@ -16,6 +17,21 @@ MODELO_VALIDO = re.compile(r"[A-Za-z0-9._-]+")
 
 class ConfigInvalida(ValueError):
     """Un valor de configuración fuera de rango: el agente no arranca."""
+
+
+# Los mensajes sobre la key dicen el motivo y cómo cargarla, nunca el valor ni parte de él.
+_COMO_CARGAR_LA_KEY = (
+    "Cargala como variable de entorno, sola, sin comillas ni saltos de línea: en PowerShell "
+    "$env:GEMINI_API_KEY = '<tu key>'; en bash export GEMINI_API_KEY='<tu key>'. Si no querés usar el modelo, "
+    "sacá la variable."
+)
+MENSAJE_KEY_VACIA = f"GEMINI_API_KEY está definida pero vacía (o solo tiene espacios). {_COMO_CARGAR_LA_KEY}"
+MENSAJE_KEY_CARACTERES = (
+    "GEMINI_API_KEY tiene espacios o caracteres de control en el medio, algo común al pegarla. "
+    f"{_COMO_CARGAR_LA_KEY}"
+)
+# Espacios (de cualquier tipo), controles (Cc) y de formato invisibles (Cf, como el BOM o el espacio de ancho cero).
+_NO_VALIDOS = {"Cc", "Cf", "Zs", "Zl", "Zp"}
 
 
 @dataclass(frozen=True)
@@ -64,11 +80,25 @@ class Config:
             plazo_segundos=_decimal(e, "AGENTE_PLAZO_SEGUNDOS", cls.plazo_segundos),
             timeout_backend_segundos=_decimal(e, "AGENTE_TIMEOUT_BACKEND_SEGUNDOS", cls.timeout_backend_segundos),
             timeout_modelo_segundos=_decimal(e, "AGENTE_TIMEOUT_MODELO_SEGUNDOS", cls.timeout_modelo_segundos),
-            gemini_api_key=e.get("GEMINI_API_KEY", "").strip(),
+            gemini_api_key=_api_key(e),
             gemini_url_base=_texto(e, "GEMINI_URL_BASE", cls.gemini_url_base),
             gemini_modelo=_texto(e, "GEMINI_MODELO", cls.gemini_modelo),
             gemini_modelo_respaldo=e.get("GEMINI_MODELO_RESPALDO", cls.gemini_modelo_respaldo).strip(),
         )
+
+
+def _api_key(e: Mapping[str, str]) -> str:
+    """La key sin los espacios y saltos de línea de los extremos. Sin definir: vacía (el agente arranca y responde 503).
+    Definida pero vacía, o con espacios o controles en el medio: no arranca. No se valida largo ni prefijo: Google
+    tiene más de un formato de key."""
+    if "GEMINI_API_KEY" not in e:
+        return ""
+    valor = e["GEMINI_API_KEY"].strip()
+    if not valor:
+        raise ConfigInvalida(MENSAJE_KEY_VACIA)
+    if any(unicodedata.category(c) in _NO_VALIDOS for c in valor):
+        raise ConfigInvalida(MENSAJE_KEY_CARACTERES)
+    return valor
 
 
 def _texto(e: Mapping[str, str], nombre: str, defecto: str) -> str:
