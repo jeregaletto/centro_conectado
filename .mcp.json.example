@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "biblioteca": {
+      "command": "agente/.venv/Scripts/python.exe",
+      "args": ["-m", "agente.servidor_mcp"],
+      "env": {
+        "CENTRO_CONECTADO_JWT": "${CENTRO_CONECTADO_JWT}",
+        "CENTRO_CONECTADO_AGENTE_URL": "http://127.0.0.1:8090"
+      }
+    }
+  }
+}
