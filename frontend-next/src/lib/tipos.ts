@@ -451,11 +451,13 @@ export interface FuenteAsistente {
   tienePdf: boolean;
 }
 
-/** RespuestaAsistenteDto */
+/** RespuestaAsistenteDto, más `parcial`, que solo manda el agente (POST /preguntar). */
 export interface RespuestaAsistente {
   encontrado: boolean;
   respuesta: string;
   fuentes: FuenteAsistente[];
+  /** true: una búsqueda chocó con el límite de consultas y puede faltar información. El backend no lo manda. */
+  parcial?: boolean;
 }
 
 /** GuardarDocumentoRequest */

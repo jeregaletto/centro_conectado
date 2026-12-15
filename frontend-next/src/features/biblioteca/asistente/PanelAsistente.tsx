@@ -461,6 +461,7 @@ function Respuesta({ datos, alCrecer }: { datos: RespuestaAsistente; alCrecer: (
     <Fila lado="izquierda" emisor={TEXTOS.titulo} oculto={!terminado}>
       <div className={BURBUJA_ASISTENTE}>
         <p>{visible}</p>
+        {terminado && datos.parcial === true && <p className="mt-2 text-[15px] font-bold">{TEXTOS.parcial}</p>}
         {terminado && !datos.encontrado && <p className="mt-2 text-[15px] text-tinta-suave">{TEXTOS.sinRespuesta}</p>}
         {terminado && datos.encontrado && (
           <div className="mt-3 border-t-2 border-borde pt-2 whitespace-normal">

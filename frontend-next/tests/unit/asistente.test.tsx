@@ -322,6 +322,36 @@ describe("PanelAsistente: la respuesta", () => {
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
+  it("parcial: avisa debajo de la respuesta y antes de las fuentes", async () => {
+    falsos.preguntar.mockResolvedValue({ ...CON_FUENTES, parcial: true });
+    await preguntar("¿A qué hora es el pase de guardia?");
+
+    const aviso = await screen.findByText("Respuesta con información parcial por límite de consultas.");
+    const respuesta = screen.getByText(CON_FUENTES.respuesta);
+    const fuentes = screen.getByRole("list", { name: "Fuentes" });
+    expect(respuesta.compareDocumentPosition(aviso) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aviso.compareDocumentPosition(fuentes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("parcial sin resultado: también avisa, porque la información que falta podría existir", async () => {
+    falsos.preguntar.mockResolvedValue({ ...NO_ENCONTRADO, parcial: true });
+    await preguntar("¿Quién ganó el mundial?");
+
+    expect(await screen.findByText(TEXTOS.parcial)).toBeTruthy();
+    expect(screen.getByText(TEXTOS.sinRespuesta)).toBeTruthy();
+  });
+
+  it("sin parcial (el backend no lo manda) o con parcial: false, no hay aviso", async () => {
+    falsos.preguntar.mockResolvedValueOnce(CON_FUENTES).mockResolvedValueOnce({ ...NO_ENCONTRADO, parcial: false });
+    await preguntar("¿A qué hora es el pase de guardia?");
+    await screen.findByText(CON_FUENTES.respuesta);
+    await esperarFinDeConsulta();
+    escribirYEnviar("¿Quién ganó el mundial?");
+    await screen.findByText(NO_ENCONTRADO.respuesta);
+
+    expect(screen.queryByText(TEXTOS.parcial)).toBeNull();
+  });
+
   it("revela el texto de a palabras; las fuentes y el aviso aparecen al terminar, y recién ahí se anuncia", async () => {
     vi.useFakeTimers();
     movimientoReducido(false);
