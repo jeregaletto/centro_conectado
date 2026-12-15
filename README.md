@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-519%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-551%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -179,14 +179,14 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**529 pruebas automáticas.** **519 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**561 pruebas automáticas.** **551 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
 | Lógica del frontend | Vitest | 106 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
-| Agente | pytest | 255 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. |
+| Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
 | Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
@@ -423,51 +423,87 @@ Se prueba sin Java, sin red y sin key. `python -m tests.soporte.simulacion` (des
 
 **1. Pedir un token.** Se pide al backend con `POST /api/auth/login` y dura 12 horas. Los ejemplos usan `enfermero`, un usuario de los datos de demostración. **No escribas la contraseña en el comando:** queda guardada en el historial de la terminal. Estas variantes la piden por prompt, sin mostrarla.
 
-PowerShell:
+Cada bloque es un solo comando, de una línea, para copiarlo sin arrastrar los `>>` del prompt de continuación.
+
+PowerShell, en tres pasos. Primero la contraseña:
 
 ```powershell
 $clave = Read-Host "Contraseña de enfermero" -AsSecureString
-$cuerpo = @{ usuario = "enfermero"; password = [System.Net.NetworkCredential]::new("", $clave).Password } | ConvertTo-Json
-$env:CENTRO_CONECTADO_JWT = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/auth/login `
-    -ContentType "application/json; charset=utf-8" -Body $cuerpo).token
-Remove-Variable clave, cuerpo
 ```
 
-bash (con el venv del agente activo, por el `python`):
+Después el token:
+
+```powershell
+$env:CENTRO_CONECTADO_JWT = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/auth/login -ContentType "application/json; charset=utf-8" -Body (@{ usuario = "enfermero"; password = [System.Net.NetworkCredential]::new("", $clave).Password } | ConvertTo-Json)).token
+```
+
+Y se borra la contraseña de la sesión:
+
+```powershell
+Remove-Variable clave
+```
+
+**En las terminales de VS Code, pegar (Ctrl+V) puede fallar en un prompt `-AsSecureString`:** la contraseña entra truncada y el login da 401. Las alternativas son tipearla a mano o pedirla con un diálogo, en lugar del primer paso:
+
+```powershell
+$clave = (Get-Credential -UserName enfermero -Message "Contraseña de la demo").Password
+```
+
+bash (con el venv del agente activo, por el `python`). Primero la contraseña:
 
 ```bash
 read -r -s -p "Contraseña de enfermero: " CLAVE; echo
-export CENTRO_CONECTADO_JWT="$(
-  printf '%s' "$CLAVE" \
-  | python -c 'import json, sys; print(json.dumps({"usuario": "enfermero", "password": sys.stdin.read()}))' \
-  | curl -sS --fail -H 'Content-Type: application/json' --data @- http://127.0.0.1:8080/api/auth/login \
-  | python -c 'import json, sys; print(json.load(sys.stdin)["token"])'
-)"
+```
+
+Después el token:
+
+```bash
+export CENTRO_CONECTADO_JWT="$(printf '%s' "$CLAVE" | python -c 'import json, sys; print(json.dumps({"usuario": "enfermero", "password": sys.stdin.read()}))' | curl -sS --fail -H 'Content-Type: application/json' --data @- http://127.0.0.1:8080/api/auth/login | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+```
+
+Y se borra:
+
+```bash
 unset CLAVE
 ```
 
 La variable queda solo en esa terminal. Nunca la guardes en un archivo del repositorio. Con `INICIAR-DEMO.cmd` hay que pedir otro token cada vez que se reinicia la demo, porque el secreto que firma los JWT cambia en cada corrida. Para invalidar un token antes de que venza, mandalo a `POST /api/auth/logout`.
 
-**2. Levantar el agente:** `python -m agente` (llama a Gemini con `GEMINI_API_KEY`), con el backend corriendo.
+**2. Levantar el agente:** con el backend corriendo y la key de Gemini en `GEMINI_API_KEY`. En PowerShell, la key se pide por diálogo (pegala en el campo de contraseña; evita el problema del pegado de arriba):
 
-**3. Configurar el cliente.** Para Claude Code, un `.mcp.json` en la raíz del repositorio. El token no va escrito ahí: `${CENTRO_CONECTADO_JWT}` lo toma del entorno de la terminal donde se abre el cliente.
-
-```json
-{
-  "mcpServers": {
-    "biblioteca": {
-      "command": "agente/.venv/Scripts/python.exe",
-      "args": ["-m", "agente.servidor_mcp"],
-      "env": {
-        "CENTRO_CONECTADO_JWT": "${CENTRO_CONECTADO_JWT}",
-        "CENTRO_CONECTADO_AGENTE_URL": "http://127.0.0.1:8090"
-      }
-    }
-  }
-}
+```powershell
+$env:GEMINI_API_KEY = (Get-Credential -UserName gemini -Message "Pegá la key de Gemini").GetNetworkCredential().Password
 ```
 
-En Linux o macOS, el comando es `agente/.venv/bin/python`. El servidor lee las variables al arrancar: con un token nuevo, reinicialo desde el cliente.
+En bash:
+
+```bash
+read -r -s -p "GEMINI_API_KEY: " GEMINI_API_KEY; export GEMINI_API_KEY
+```
+
+Y se levanta (llama a Gemini con esa key):
+
+```bash
+python -m agente
+```
+
+El agente valida la key al arrancar. Los espacios y saltos de línea de los extremos se limpian. Si la variable está definida pero vacía, o tiene espacios o caracteres de control en el medio (algo común al pegarla), **no arranca**: sale con código 2 y dice el motivo, sin mostrar la key ni parte de ella. Antes, esa key hacía fallar todas las preguntas con un 503 igual al de cualquier otra falla del modelo. No se valida el largo ni el prefijo. Si la variable no está definida, el agente arranca y avisa en el log que cada pregunta va a responder 503.
+
+**3. Configurar el cliente.** Cada persona crea su `.mcp.json` en la raíz del repositorio a partir de [`.mcp.json.example`](.mcp.json.example) (`.mcp.json` está en `.gitignore`: no se sube). El token no va escrito ahí: `${CENTRO_CONECTADO_JWT}` lo toma del entorno de la terminal donde se abre el cliente.
+
+```powershell
+Copy-Item .mcp.json.example .mcp.json
+```
+
+En bash:
+
+```bash
+cp .mcp.json.example .mcp.json
+```
+
+El ejemplo usa `agente/.venv/Scripts/python.exe`; en Linux o macOS, cambialo por `agente/.venv/bin/python`. El servidor lee las variables al arrancar: con un token nuevo, reinicialo desde el cliente.
+
+**Si `CENTRO_CONECTADO_JWT` no está definida** cuando se abre el cliente, Claude Code carga igual el servidor MCP y le pasa el texto literal `${CENTRO_CONECTADO_JWT}`. El servidor lo rechaza como token mal formado, sin llamar a ningún servicio. El mensaje dice «no es válido o venció» aunque la causa real sea que falta la variable. Es el comportamiento que se vio en una corrida real con Claude Code: ante ese mensaje, revisá primero que la variable esté definida en la terminal desde la que se abrió el cliente.
 
 ## Despliegue en producción
 

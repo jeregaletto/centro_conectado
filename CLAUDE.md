@@ -68,7 +68,9 @@ python -m agente.servidor_mcp          # servidor MCP por stdio (usa CENTRO_CONE
 ```
 
 `python -m agente` llama a Gemini con la key del entorno: no lo corras sin pedido. `CENTRO_CONECTADO_JWT` es una
-credencial: nunca la leas, muestres ni pidas.
+credencial: nunca la leas, muestres ni pidas. Si `GEMINI_API_KEY` está definida pero vacía o con espacios o
+caracteres de control en el medio, el agente no arranca (código 2) y el mensaje nunca lleva el valor; sin definir,
+arranca y responde 503.
 
 `requirements-dev.txt` es un lockfile con los sha256 de PyPI: no se edita a mano, se regenera con
 `scripts/fijar_dependencias.py` (ver su docstring). Nunca `--trusted-host`, nunca sin `--require-hashes`.
@@ -167,7 +169,10 @@ fija la misma `TZ`.
   sin redirecciones, sin proxies del entorno (`trust_env=False`, también en el cliente del agente hacia el backend) y
   http solo para loopback. Con un token vencido, mal formado o ausente no llama a nadie. El bloqueo de `.env` se
   instala antes de importar el SDK: no lo saques ni reordenes los imports de `__main__.py` (lo controla
-  `test_bloqueo_env.py`).
+  `test_bloqueo_env.py`). Si `CENTRO_CONECTADO_JWT` no está definida, Claude Code carga igual el servidor y le pasa el
+  texto literal `${CENTRO_CONECTADO_JWT}`: se rechaza como token mal formado (el mensaje dice «no es válido o venció»,
+  verificado en una corrida real). La configuración del cliente va en `.mcp.json`, ignorado por git; el modelo es
+  `.mcp.json.example`.
 - **Proveedor**: interfaces en `ia/` (`ProveedorEmbeddings`, `ProveedorLlm`), implementación en `ia/gemini/`.
 - **Config**: `app.asistente.*` en `application.yml`. Solo el perfil `postgres` lo habilita e importa `.env`.
 - **UI**: `frontend-next/src/features/biblioteca/asistente/`.
