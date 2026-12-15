@@ -22,6 +22,7 @@ export const TEXTOS = {
   limite: "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo.",
   tiempoAgotado: "El asistente tardó demasiado en responder. Probá de nuevo en un rato.",
   sinRespuesta: "Probá con otras palabras o buscá en la lista de documentos.",
+  parcial: "Respuesta con información parcial por límite de consultas.",
   aviso: "Respuesta generada con IA a partir de los documentos del centro. Antes de actuar, revisá la fuente.",
   titulo: "Asistente de la Biblioteca",
   porSeparado: "Cada pregunta se responde por separado.",
