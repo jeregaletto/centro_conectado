@@ -1,5 +1,6 @@
 package com.centroconectado.api.usuarios;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             order by u.apellido, u.nombre
             """)
     List<Usuario> buscarDirectorio(@Param("patron") String patron);
+
+    /** Desde cuándo valen los tokens del usuario (null: todos los vigentes). */
+    @Query("select u.tokensValidosDesde from Usuario u where u.id = :id")
+    Optional<LocalDateTime> findTokensValidosDesde(@Param("id") Long id);
 
     @Query("select u from Usuario u join fetch u.sector order by u.apellido, u.nombre")
     List<Usuario> findAllConSector();

@@ -22,6 +22,7 @@ export default function LayoutApp({ children }: { children: ReactNode }) {
 async function Marco({ children }: { children: ReactNode }) {
   const usuario = await usuarioActual();
   if (usuario.debeCambiarPassword) redirect("/login?cambiar=1");
+  if (!usuario.areaConfirmada) redirect("/elegir-area");
   return (
     <ProveedorSesion usuario={usuario}>
       {children}

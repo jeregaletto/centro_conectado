@@ -9,5 +9,5 @@ public interface SectorRepository extends JpaRepository<Sector, Long> {
 
     Optional<Sector> findByCodigo(String codigo);
 
-    List<Sector> findAllByOrderByNombreAsc();
+    List<Sector> findAllByOrderByOrdenAscNombreAsc();
 }

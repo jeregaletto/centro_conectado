@@ -39,8 +39,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith(PREFIJO)) {
             try {
                 JwtService.TokenValidado token = jwtService.validarToken(header.substring(PREFIJO.length()).trim());
-                if (revocacion.estaRevocado(token.jti())) {
-                    throw new JwtException("Token cerrado con logout");
+                if (revocacion.estaRevocado(token)) {
+                    throw new JwtException("Token cerrado con logout o emitido antes de un cambio de área");
                 }
                 UsuarioAutenticado principal = token.principal();
                 request.setAttribute(ATRIBUTO_TOKEN, token);

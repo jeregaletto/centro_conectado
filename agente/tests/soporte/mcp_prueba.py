@@ -32,7 +32,7 @@ def b64(datos: Any) -> str:
 
 
 def token(*, exp: float = VENCE, iat: float | None = VENCE - 12 * 3600, firma: str = "firma-de-prueba") -> str:
-    datos: dict[str, Any] = {"sub": "enfermero", "exp": exp}
+    datos: dict[str, Any] = {"sub": "terapista", "exp": exp}
     if iat is not None:
         datos["iat"] = iat
     return f"{b64({'alg': 'HS256', 'typ': 'JWT'})}.{b64(datos)}.{firma}"

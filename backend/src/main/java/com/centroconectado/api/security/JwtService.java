@@ -43,6 +43,14 @@ public class JwtService {
 
     public TokenEmitido emitir(Usuario usuario) {
         Instant ahora = clock.instant();
+        // Después de un cambio de área o de rol, los tokens valen desde el segundo siguiente
+        // (tokens_validos_desde): el nuevo se emite con esa fecha para no caer en el mismo segundo que los viejos.
+        if (usuario.getTokensValidosDesde() != null) {
+            Instant desde = usuario.getTokensValidosDesde().atZone(clock.getZone()).toInstant();
+            if (desde.isAfter(ahora)) {
+                ahora = desde;
+            }
+        }
         Instant expira = ahora.plus(expiracionHoras, ChronoUnit.HOURS);
         String token = Jwts.builder()
                 .id(UUID.randomUUID().toString())
@@ -87,12 +95,16 @@ public class JwtService {
         if (claims.getId() == null || claims.getId().isBlank()) {
             throw new JwtException("Token sin id");
         }
-        return new TokenValidado(principal, claims.getId(), claims.getExpiration().toInstant());
+        Date emitido = claims.getIssuedAt();
+        if (emitido == null) {
+            throw new JwtException("Token sin fecha de emisión");
+        }
+        return new TokenValidado(principal, claims.getId(), emitido.toInstant(), claims.getExpiration().toInstant());
     }
 
     public record TokenEmitido(String token, Instant expiraEn) {
     }
 
-    public record TokenValidado(UsuarioAutenticado principal, String jti, Instant expiraEn) {
+    public record TokenValidado(UsuarioAutenticado principal, String jti, Instant emitidoEn, Instant expiraEn) {
     }
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { DatosContacto } from "@/components/Contacto";
+import { EnlaceBoton } from "@/components/ui/Boton";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Icono } from "@/components/ui/Icono";
 import { Mensaje, Vacio } from "@/components/ui/Mensaje";
@@ -49,6 +50,12 @@ export function PantallaMiPuesto({ inicial }: { inicial: MiPuesto }) {
           <BarraAvance avance={mp.avance} etiqueta="Avance de tus tareas" />
         </section>
         <Mensaje tipo="error">{error}</Mensaje>
+        <p className="mb-3.5 flex flex-wrap items-center gap-x-2 text-[15px] text-tinta-suave">
+          <span>Tu área: {mp.sector}</span>
+          <EnlaceBoton href="/elegir-area" variante="enlace" tamano="chico">
+            Cambiar de área
+          </EnlaceBoton>
+        </p>
 
         <Seccion titulo="Tareas de hoy" id="t-tareas">
           {mp.tareas.length === 0 ? (

@@ -58,7 +58,7 @@ class CasosDeEvalTest {
         String pregunta = "¿A qué hora se hace el pase de guardia?";
         List<CasoEval> par = set.casos().stream().filter(c -> c.pregunta().equals(pregunta)).toList();
 
-        assertThat(par).filteredOn(c -> c.usuario().equals("enfermero")).singleElement()
+        assertThat(par).filteredOn(c -> c.usuario().equals("terapista")).singleElement()
                 .satisfies(c -> {
                     assertThat(c.esperado()).isEqualTo(Esperado.RESPONDE);
                     assertThat(c.documentosEsperados()).contains(PASE_DE_GUARDIA);

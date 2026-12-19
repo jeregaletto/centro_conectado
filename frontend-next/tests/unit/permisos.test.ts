@@ -80,5 +80,8 @@ describe("permisos", () => {
   it("destino al entrar", () => {
     expect(destinoInicial({ debeCambiarPassword: false })).toBe("/inicio");
     expect(destinoInicial({ debeCambiarPassword: true })).toBe("/login?cambiar=1");
+    expect(destinoInicial({ debeCambiarPassword: false, areaConfirmada: false })).toBe("/elegir-area");
+    expect(destinoInicial({ debeCambiarPassword: true, areaConfirmada: false })).toBe("/login?cambiar=1");
+    expect(destinoInicial({ debeCambiarPassword: false, areaConfirmada: true })).toBe("/inicio");
   });
 });

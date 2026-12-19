@@ -15,7 +15,6 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.dto.ActualizarUsuarioRequest;
 import com.centroconectado.api.usuarios.dto.CrearUsuarioRequest;
 import com.centroconectado.api.usuarios.dto.SectorDto;
-import com.centroconectado.api.usuarios.dto.ContactoDto;
 import com.centroconectado.api.usuarios.dto.UsuarioAdminDto;
 
 @Service
@@ -24,13 +23,15 @@ public class UsuarioAdminService {
     private final UsuarioRepository usuarioRepository;
     private final SectorRepository sectorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AreaService areaService;
     private final Clock clock;
 
     public UsuarioAdminService(UsuarioRepository usuarioRepository, SectorRepository sectorRepository,
-                               PasswordEncoder passwordEncoder, Clock clock) {
+                               PasswordEncoder passwordEncoder, AreaService areaService, Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.sectorRepository = sectorRepository;
         this.passwordEncoder = passwordEncoder;
+        this.areaService = areaService;
         this.clock = clock;
     }
 
@@ -72,9 +73,13 @@ public class UsuarioAdminService {
         u.setTelefono(req.telefono());
         u.setInterno(req.interno());
         u.setPuesto(req.puesto().trim());
+        Sector sectorAnterior = u.getSector();
+        Rol rolAnterior = u.getRol();
         u.setRol(req.rol());
         u.setSector(sector(req.sectorId()));
         u.setActivo(req.activo());
+        areaService.registrarCambioPorGestion(u, sectorAnterior, rolAnterior,
+                usuarioRepository.getReferenceById(actor.id()));
         return UsuarioAdminDto.de(u);
     }
 
@@ -99,8 +104,7 @@ public class UsuarioAdminService {
             u.setRol(Rol.REFERENTE);
         }
         sector.setReferente(u);
-        return new SectorDto(sector.getId(), sector.getCodigo(), sector.getNombre(), sector.getDescripcion(),
-                ContactoDto.de(u), usuarioRepository.countByActivoTrueAndSectorId(sectorId));
+        return SectorDto.de(sector, usuarioRepository.countByActivoTrueAndSectorId(sectorId));
     }
 
     private void validarAsignacionDeRol(Rol rol, UsuarioAutenticado actor) {

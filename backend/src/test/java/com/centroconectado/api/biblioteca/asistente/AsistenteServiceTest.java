@@ -48,8 +48,8 @@ class AsistenteServiceTest {
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 12, 11, 10, 0);
     private static final Clock CLOCK = Clock.fixed(AHORA.atZone(ZONA).toInstant(), ZONA);
 
-    private static final UsuarioAutenticado ENFERMERO = new UsuarioAutenticado(4L, "enfermero", Rol.PROFESIONAL, 3L);
-    private static final UsuarioAutenticado REFERENTE = new UsuarioAutenticado(3L, "referente.enf", Rol.REFERENTE, 3L);
+    private static final UsuarioAutenticado ENFERMERO = new UsuarioAutenticado(4L, "terapista", Rol.PROFESIONAL, 3L);
+    private static final UsuarioAutenticado REFERENTE = new UsuarioAutenticado(3L, "referente.neuro", Rol.REFERENTE, 3L);
     private static final UsuarioAutenticado COMUNICACION = new UsuarioAutenticado(2L, "comunicacion", Rol.COMUNICACION, 2L);
     private static final UsuarioAutenticado DIRECCION = new UsuarioAutenticado(1L, "direccion", Rol.DIRECCION, 1L);
 

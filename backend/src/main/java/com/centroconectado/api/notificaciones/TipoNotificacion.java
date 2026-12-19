@@ -10,5 +10,6 @@ public enum TipoNotificacion {
     BUZON_NUEVO,
     BUZON_RESPONDIDO,
     CONTENIDO_POR_VENCER,
-    RESUMEN_SEMANAL
+    RESUMEN_SEMANAL,
+    CAMBIO_AREA
 }

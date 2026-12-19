@@ -133,7 +133,7 @@ class IndexacionIT {
         List<Long> antes = idsDeFragmentos(id);
         int llamadas = embeddings.llamadas();
 
-        Long kinesiologia = sectores.findByCodigo("KINESIOLOGIA").orElseThrow().getId();
+        Long kinesiologia = sectores.findByCodigo("TRAUMATOLOGIA").orElseThrow().getId();
         biblioteca.actualizar(id, new GuardarDocumentoRequest("Cambia de sector", "otra descripción",
                 CategoriaDocumento.REGLAMENTO, "/docs/prueba.pdf", kinesiologia, "1.0", null));
 

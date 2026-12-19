@@ -137,9 +137,9 @@ class PermisosAsistenteIT {
     @Test
     void unDocumentoQueVenceDejaDeEncontrarseAunqueSusFragmentosSigan() {
         String codigo = "HELADERA-GIRASOL-88";
-        long id = crearConTexto("Rotación de heladeras", sector("ENFERMERIA"),
+        long id = crearConTexto("Rotación de heladeras", sector("NEURO_ADULTOS"),
                 "Control de temperatura de heladeras cada mañana. Código " + codigo + ".");
-        UsuarioAutenticado enfermero = usuario("enfermero");
+        UsuarioAutenticado enfermero = usuario("terapista");
         UsuarioAutenticado direccion = usuario("direccion");
         assertThat(encuentra(enfermero, codigo)).isTrue();
 
@@ -154,16 +154,16 @@ class PermisosAsistenteIT {
     @Test
     void moverUnDocumentoDeSectorCambiaQuienLoEncuentraSinReindexar() {
         String codigo = "ROPERIA-ACACIA-15";
-        long id = crearConTexto("Horarios de ropería", sector("ENFERMERIA"),
+        long id = crearConTexto("Horarios de ropería", sector("NEURO_ADULTOS"),
                 "La ropería abre a las 7 y cierra a las 19. Código " + codigo + ".");
-        UsuarioAutenticado enfermero = usuario("enfermero");
+        UsuarioAutenticado enfermero = usuario("terapista");
         UsuarioAutenticado kinesio = usuario("kinesio");
         assertThat(encuentra(enfermero, codigo)).isTrue();
         assertThat(encuentra(kinesio, codigo)).isFalse();
         int llamadasAntes = embeddings.llamadas();
 
         biblioteca.actualizar(id, new GuardarDocumentoRequest("Horarios de ropería", null, CategoriaDocumento.PROTOCOLO,
-                "/docs/prueba.pdf", sector("KINESIOLOGIA"), "1.0", null));
+                "/docs/prueba.pdf", sector("TRAUMATOLOGIA"), "1.0", null));
 
         assertThat(encuentra(kinesio, codigo)).isTrue();
         assertThat(encuentra(enfermero, codigo)).isFalse();
@@ -232,7 +232,7 @@ class PermisosAsistenteIT {
         llm.responderCon(contexto -> new RespuestaLlm(true, "Según " + CanariosDemo.PRESTAMO_KIN + "...", List.of(ajeno)));
         AsistenteService sinUmbral = sinUmbral(5);
 
-        RespuestaAsistenteDto r = sinUmbral.consultar(usuario("enfermero"), "préstamo de equipos de rehabilitación");
+        RespuestaAsistenteDto r = sinUmbral.consultar(usuario("terapista"), "préstamo de equipos de rehabilitación");
 
         assertThat(llm.llamadas()).hasSize(1);
         assertThat(llm.llamadas().get(0).contexto()).extracting(FragmentoDeContexto::id).doesNotContain(ajeno);
@@ -245,7 +245,7 @@ class PermisosAsistenteIT {
     void conElUmbralConfiguradoSinContextoNoSeLlamaAlModeloYConContextoSi() {
         String texto = "El carro de paro se revisa los lunes con la planilla celeste.";
         long id = crearConTexto("Carro de paro (prueba)", null, texto);
-        UsuarioAutenticado enfermero = usuario("enfermero");
+        UsuarioAutenticado enfermero = usuario("terapista");
         int embeddingsAntes = embeddings.llamadas();
 
         RespuestaAsistenteDto conContexto = asistente.consultar(enfermero, "¿El carro de paro se revisa los lunes con la planilla celeste?");

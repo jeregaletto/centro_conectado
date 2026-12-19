@@ -34,9 +34,8 @@ public class DirectorioService {
 
     /** Organigrama: sectores con su referente y cantidad de integrantes. */
     public List<SectorDto> sectores() {
-        return sectorRepository.findAllByOrderByNombreAsc().stream()
-                .map(s -> new SectorDto(s.getId(), s.getCodigo(), s.getNombre(), s.getDescripcion(),
-                        ContactoDto.de(s.getReferente()), usuarioRepository.countByActivoTrueAndSectorId(s.getId())))
+        return sectorRepository.findAllByOrderByOrdenAscNombreAsc().stream()
+                .map(s -> SectorDto.de(s, usuarioRepository.countByActivoTrueAndSectorId(s.getId())))
                 .toList();
     }
 

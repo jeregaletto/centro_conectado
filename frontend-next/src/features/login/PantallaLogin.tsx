@@ -147,6 +147,7 @@ function PanelLogin({
         sector: { id: 0, codigo: "", nombre: demo.sector },
         permisos: PERMISOS_DEMO[demo.rol],
         debeCambiarPassword: false,
+        areaConfirmada: true,
       });
     }
   }

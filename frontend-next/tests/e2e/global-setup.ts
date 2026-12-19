@@ -35,7 +35,7 @@ export default async function globalSetup() {
   const login = await fetch(`${BACKEND}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ usuario: "enfermero", password: "Centro2026!" }),
+    body: JSON.stringify({ usuario: "terapista", password: "Centro2026!" }),
   });
   if (!login.ok) {
     throw new Error(`El backend está listo pero el login de demo falló (${login.status}): ¿corre con el perfil dev y app.seed=true?`);

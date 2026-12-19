@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { opcionesCookie } from "@/lib/api/cookies";
 import { MENSAJES } from "@/lib/api/errores";
 import { mismoOrigen } from "@/lib/api/origen";
 import { BACKEND_URL } from "@/lib/api/servidor";
 import { loginSchema } from "@/features/login/schema";
-import { COOKIE_TOKEN } from "@/lib/sesion";
+import { COOKIE_RECORDAR, COOKIE_TOKEN } from "@/lib/sesion";
 import type { LoginResponse } from "@/lib/tipos";
 
 /**
@@ -68,16 +69,17 @@ export async function POST(request: NextRequest) {
   salida.cookies.set({
     name: COOKIE_TOKEN,
     value: respuesta.token,
-    httpOnly: true,
-    // Secure en producción (HTTPS). COOKIE_SECURE=false solo para probar el build desde el celular por http://IP.
-    secure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
+    ...opcionesCookie(),
     // "Mantener la sesión": la cookie dura lo mismo que el JWT (expiraEn).
     // Sin tildar: cookie de sesión, se borra al cerrar el navegador (tablet compartida).
     // En los dos casos el backend rechaza el token cuando vence.
     ...(datos.data.recordar ? { expires: new Date(respuesta.expiraEn) } : {}),
   });
+  if (datos.data.recordar) {
+    salida.cookies.set({ ...opcionesCookie(), name: COOKIE_RECORDAR, value: "1", expires: new Date(respuesta.expiraEn) });
+  } else {
+    salida.cookies.set({ name: COOKIE_RECORDAR, value: "", httpOnly: true, path: "/", maxAge: 0 });
+  }
   return salida;
 }
 
@@ -95,6 +97,7 @@ export async function DELETE(request: NextRequest) {
   }
   const salida = new NextResponse(null, { status: 204 });
   salida.cookies.set({ name: COOKIE_TOKEN, value: "", httpOnly: true, path: "/", maxAge: 0 });
+  salida.cookies.set({ name: COOKIE_RECORDAR, value: "", httpOnly: true, path: "/", maxAge: 0 });
   return salida;
 }
 

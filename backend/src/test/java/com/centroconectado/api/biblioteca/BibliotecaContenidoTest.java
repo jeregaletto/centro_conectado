@@ -69,7 +69,7 @@ class BibliotecaContenidoTest {
     void quienNoGestionaLaBibliotecaNoVeNiCargaTexto() throws Exception {
         long id = crearDocumento(login("direccion"), "Solo para gestores");
 
-        for (String usuario : new String[] {"enfermero", "referente.enf", "maestranza"}) {
+        for (String usuario : new String[] {"terapista", "referente.neuro", "maestranza"}) {
             String token = login(usuario);
             mvc.perform(get("/api/biblioteca/" + id + "/contenido").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                     .andExpect(status().isForbidden());

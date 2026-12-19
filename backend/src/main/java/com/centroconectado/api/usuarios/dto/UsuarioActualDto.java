@@ -19,11 +19,12 @@ public record UsuarioActualDto(
         Vista vista,
         SectorResumenDto sector,
         Set<Permiso> permisos,
-        boolean debeCambiarPassword) {
+        boolean debeCambiarPassword,
+        boolean areaConfirmada) {
 
     public static UsuarioActualDto de(Usuario u) {
         return new UsuarioActualDto(u.getId(), u.getUsuario(), u.getNombre(), u.getApellido(), u.getPuesto(),
                 u.getRol(), u.getRol().getEtiqueta(), u.getRol().getVista(), SectorResumenDto.de(u.getSector()),
-                u.getRol().getPermisos(), u.isDebeCambiarPassword());
+                u.getRol().getPermisos(), u.isDebeCambiarPassword(), u.isAreaConfirmada());
     }
 }

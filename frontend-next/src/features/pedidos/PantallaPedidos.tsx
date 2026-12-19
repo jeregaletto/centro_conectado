@@ -173,7 +173,7 @@ function FormNuevoPedido({ sectores, alCrear }: { sectores: Sector[]; alCrear: (
         )}
       </Campo>
       <Campo nombre="asunto" etiqueta="Asunto" error={errores.asunto}>
-        {(p) => <input {...p} maxLength={150} placeholder="Ej: reponer guantes en habitación 12" className={claseEntrada} />}
+        {(p) => <input {...p} maxLength={150} placeholder="Ej: reponer guantes en el consultorio 4" className={claseEntrada} />}
       </Campo>
       <Campo
         nombre="detalle"
@@ -181,7 +181,7 @@ function FormNuevoPedido({ sectores, alCrear }: { sectores: Sector[]; alCrear: (
         error={errores.detalle}
         ayuda={
           <span className="mt-1.5 block rounded-lg bg-alerta-fondo px-3 py-2 text-tinta">
-            No escribas nombres ni DNI de pacientes. Usá «habitación 12» o «ver HC».
+            No escribas nombres, DNI, iniciales ni diagnósticos. Para referirte a un turno, usá el servicio o consultorio, el día y horario del turno y «ver HC».
           </span>
         }
       >

@@ -4,47 +4,47 @@ import { borrarAvisos, capturar, ingresar, unico } from "./ayudas";
 
 const SOLO_TU_SECTOR = "Como referente solo podés publicar para tu sector";
 
-test.describe("referente.enf", () => {
-  const titulo = unico("Aviso Enfermería e2e");
-  const tituloKine = unico("Aviso Kinesiología e2e");
+test.describe("referente.neuro", () => {
+  const titulo = unico("Aviso Neurorehabilitación e2e");
+  const tituloKine = unico("Aviso Traumatología e2e");
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await ingresar(page, "referente.enf");
+    await ingresar(page, "referente.neuro");
     await borrarAvisos(page, [titulo, tituloKine]);
     await page.close();
   });
 
-  test("publica para Enfermería y no puede publicar para Kinesiología", async ({ page }) => {
-    await ingresar(page, "referente.enf");
+  test("publica para su área y no puede publicar para Traumatología", async ({ page }) => {
+    await ingresar(page, "referente.neuro");
     await page.goto("/publicar");
     const form = page.getByRole("form", { name: "Publicar aviso" });
     const destinos = form.getByRole("group", { name: "¿Para quién?" });
 
     // Solo ve su sector, ya marcado.
     await expect(destinos.getByRole("checkbox")).toHaveCount(1);
-    await expect(destinos.getByRole("checkbox", { name: "Enfermería" })).toBeChecked();
+    await expect(destinos.getByRole("checkbox", { name: "Neurorehabilitación · Adultos" })).toBeChecked();
     await capturar(page, "referente-publicar");
 
-    // 1) Aviso para Enfermería: se publica.
+    // 1) Aviso para su área: se publica.
     await form.getByLabel("Título").fill(titulo);
     await form.getByLabel("Texto").fill("Prueba de punta a punta para el sector.");
     await form.getByRole("button", { name: "Publicar aviso" }).click();
     await expect(page.getByRole("status").getByText("Aviso publicado")).toBeVisible();
-    await expect(page.getByRole("article").filter({ hasText: titulo }).first()).toContainText("Para Enfermería");
+    await expect(page.getByRole("article").filter({ hasText: titulo }).first()).toContainText("Para Neurorehabilitación · Adultos");
 
-    // 2) Intento para Kinesiología con el formulario manipulado (el destino cambiado a mano en el navegador):
+    // 2) Intento para Traumatología con el formulario manipulado (el destino cambiado a mano en el navegador):
     //    la validación lo frena con el mensaje debajo del campo "¿Para quién?".
     const sectores = (await (await page.request.get("/api/proxy/sectores")).json()) as { id: number; nombre: string }[];
-    const kinesiologia = sectores.find((s) => s.nombre === "Kinesiología");
-    expect(kinesiologia).toBeDefined();
+    const traumatologia = sectores.find((s) => s.nombre === "Traumatología");
+    expect(traumatologia).toBeDefined();
 
     await page.getByRole("tab", { name: "Aviso" }).click();
     await form.getByLabel("Título").fill(tituloKine);
     await form.getByLabel("Texto").fill("No debería publicarse.");
     await destinos
       .getByRole("checkbox")
-      .evaluate((el, id) => ((el as HTMLInputElement).value = String(id)), kinesiologia?.id ?? 0);
+      .evaluate((el, id) => ((el as HTMLInputElement).value = String(id)), traumatologia?.id ?? 0);
     await form.getByRole("button", { name: "Publicar aviso" }).click();
     await expect(destinos).toHaveAttribute("aria-invalid", "true");
     await expect(page.locator("#grupo-sectorIds-error")).toHaveText(SOLO_TU_SECTOR);
@@ -59,7 +59,7 @@ test.describe("referente.enf", () => {
         fijado: false,
         requiereLectura: false,
         vigenteHasta: null,
-        sectorIds: [kinesiologia?.id],
+        sectorIds: [traumatologia?.id],
       },
     });
     expect(res.status()).toBe(400);

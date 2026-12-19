@@ -332,7 +332,7 @@ async def test_los_logs_llevan_solo_codigos_y_numeros(caplog):
     assert any("resultado=HTTP_429 status=429" in m for m in mensajes)
     assert any("Consulta no enviada: resultado=TOKEN_VENCIDO" in m for m in mensajes)
     for prohibido in (TOKEN, TOKEN.split(".")[1], PREGUNTA, "Texto de la respuesta", extracto, titulo, "21:40",
-                      "enfermero"):
+                      "terapista"):
         assert prohibido not in caplog.text
 
 

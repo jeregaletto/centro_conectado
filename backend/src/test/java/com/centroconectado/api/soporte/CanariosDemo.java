@@ -35,10 +35,10 @@ public final class CanariosDemo {
     public static final Map<String, Set<String>> VISIBLES_POR_USUARIO = Map.of(
             "direccion", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF, PRESTAMO_KIN, ADMISION_ADM, RESIDUOS_MAE),
             "comunicacion", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF, PRESTAMO_KIN, ADMISION_ADM, RESIDUOS_MAE),
-            "referente.enf", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF),
-            "enfermero", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF),
+            "referente.neuro", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF),
+            "terapista", Set.of(COBERTURA_NOCHE_ENF, PASE_GUARDIA_ENF),
             "kinesio", Set.of(PRESTAMO_KIN),
-            "referente.kin", Set.of(PRESTAMO_KIN),
+            "referente.trauma", Set.of(PRESTAMO_KIN),
             "administracion", Set.of(ADMISION_ADM),
             "referente.mae", Set.of(RESIDUOS_MAE),
             "maestranza", Set.of(RESIDUOS_MAE));

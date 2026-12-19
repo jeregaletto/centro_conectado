@@ -31,7 +31,7 @@ class AsistenteSinPgvectorTest {
 
     @Test
     void elEstadoDiceDeshabilitadoYPreguntarResponde503ConMensajeClaro() throws Exception {
-        String token = token("enfermero");
+        String token = token("terapista");
 
         mvc.perform(get("/api/biblioteca/asistente/estado").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
@@ -46,7 +46,7 @@ class AsistenteSinPgvectorTest {
 
     @Test
     void laBusquedaDeFragmentosTambienResponde503ConMensajeClaro() throws Exception {
-        mvc.perform(post("/api/biblioteca/asistente/fragmentos").header(HttpHeaders.AUTHORIZATION, token("enfermero"))
+        mvc.perform(post("/api/biblioteca/asistente/fragmentos").header(HttpHeaders.AUTHORIZATION, token("terapista"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("pregunta", "¿Qué hago si falta personal?"))))
                 .andExpect(status().isServiceUnavailable())
