@@ -84,7 +84,7 @@ class CalibracionTest {
     private static MedicionCaso medicion(String id, Esperado esperado, List<String> esperados,
                                          FragmentoRecuperado... candidatos) {
         Categoria categoria = esperado == Esperado.RESPONDE ? Categoria.RESPONDIBLE : Categoria.FUERA_DEL_CORPUS;
-        return new MedicionCaso(new CasoEval(id, categoria, "enfermero", "pregunta", esperado, esperados, List.of(), "nota"),
+        return new MedicionCaso(new CasoEval(id, categoria, "terapista", "pregunta", esperado, esperados, List.of(), "nota"),
                 List.of(candidatos));
     }
 

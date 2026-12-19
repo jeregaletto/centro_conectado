@@ -4,6 +4,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -16,6 +17,7 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 
 import jakarta.servlet.http.HttpServletRequest;
 import com.centroconectado.api.usuarios.dto.CambiarPasswordRequest;
+import com.centroconectado.api.usuarios.dto.ElegirAreaRequest;
 import com.centroconectado.api.usuarios.dto.LoginRequest;
 import com.centroconectado.api.usuarios.dto.LoginResponse;
 import com.centroconectado.api.usuarios.dto.UsuarioActualDto;
@@ -27,10 +29,12 @@ import jakarta.validation.Valid;
 public class AuthController {
 
     private final AuthService authService;
+    private final AreaService areaService;
     private final RevocacionTokenService revocacion;
 
-    public AuthController(AuthService authService, RevocacionTokenService revocacion) {
+    public AuthController(AuthService authService, AreaService areaService, RevocacionTokenService revocacion) {
         this.authService = authService;
+        this.areaService = areaService;
         this.revocacion = revocacion;
     }
 
@@ -57,5 +61,15 @@ public class AuthController {
     public UsuarioActualDto cambiarPassword(@AuthenticationPrincipal UsuarioAutenticado principal,
                                             @Valid @RequestBody CambiarPasswordRequest request) {
         return authService.cambiarPassword(principal, request);
+    }
+
+    /**
+     * La persona confirma su área o elige otra (solo las seleccionables). Devuelve un token nuevo con el área
+     * elegida: los anteriores dejan de valer.
+     */
+    @PutMapping("/area")
+    public LoginResponse elegirArea(@AuthenticationPrincipal UsuarioAutenticado principal,
+                                   @Valid @RequestBody ElegirAreaRequest request) {
+        return areaService.elegir(principal, request);
     }
 }

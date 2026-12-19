@@ -48,6 +48,13 @@ export interface UsuarioActual {
   sector: SectorResumen;
   permisos: Permiso[];
   debeCambiarPassword: boolean;
+  /** false: en este ingreso tiene que confirmar su área o elegir otra (altas nuevas). */
+  areaConfirmada: boolean;
+}
+
+/** ElegirAreaRequest (PUT /api/auth/area, vía /api/session/area) */
+export interface ElegirAreaRequest {
+  sectorId: number;
 }
 
 /** LoginResponse */
@@ -80,12 +87,20 @@ export interface Contacto {
   email: string | null;
 }
 
-/** SectorDto */
+/** TipoArea: cómo agrupa el PDF de indicaciones las 20 áreas del Centro. */
+export type TipoArea = "ASISTENCIAL" | "CONDUCCION" | "APOYO";
+
+/** SectorDto: un área del Centro. */
 export interface Sector {
   id: number;
   codigo: string;
   nombre: string;
   descripcion: string | null;
+  tipo: TipoArea;
+  /** Servicio que agrupa sub-áreas («Reh. física y consultorios»); null si no tiene. */
+  grupo: string | null;
+  /** Si la persona la puede elegir como su área (conducción y docencia: no, las asigna Gestión). */
+  seleccionable: boolean;
   referente: Contacto | null;
   integrantes: number;
 }
@@ -229,7 +244,8 @@ export type TipoNotificacion =
   | "BUZON_NUEVO"
   | "BUZON_RESPONDIDO"
   | "CONTENIDO_POR_VENCER"
-  | "RESUMEN_SEMANAL";
+  | "RESUMEN_SEMANAL"
+  | "CAMBIO_AREA";
 
 /** NotificacionDto. `link` es una ruta del frontend ("/pedidos/3"). */
 export interface Notificacion {

@@ -94,7 +94,7 @@ async def test_el_token_va_solo_al_agente_y_el_agente_lo_reenvia_solo_a_su_backe
     for pedido in a_gemini:
         assert pedido.url.host == "gemini.test"
         assert "authorization" not in pedido.headers
-        for parte in (TOKEN, TOKEN.split(".")[1], "enfermero"):
+        for parte in (TOKEN, TOKEN.split(".")[1], "terapista"):
             assert parte not in str(pedido.url)
             assert all(parte not in valor for valor in pedido.headers.values())
             assert parte not in pedido.content.decode()

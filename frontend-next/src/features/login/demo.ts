@@ -10,12 +10,12 @@ export const USUARIOS_DEMO: readonly {
   puesto: string;
   sector: string;
 }[] = [
-  { usuario: "direccion", rol: "DIRECCION", etiqueta: "Dirección", nombre: "Laura", apellido: "Méndez", puesto: "Directora", sector: "Dirección" },
-  { usuario: "comunicacion", rol: "COMUNICACION", etiqueta: "Calidad y comunicación", nombre: "Pablo", apellido: "Ríos", puesto: "Responsable de Calidad", sector: "Calidad y Comunicación" },
-  { usuario: "referente.enf", rol: "REFERENTE", etiqueta: "Referente de sector", nombre: "Marta", apellido: "Gómez", puesto: "Jefa de Enfermería", sector: "Enfermería" },
-  { usuario: "enfermero", rol: "PROFESIONAL", etiqueta: "Profesional", nombre: "Diego", apellido: "Sosa", puesto: "Enfermero", sector: "Enfermería" },
-  { usuario: "administracion", rol: "ADMINISTRATIVO", etiqueta: "Administrativo", nombre: "Carla", apellido: "Núñez", puesto: "Administrativa", sector: "Administración" },
-  { usuario: "maestranza", rol: "MAESTRANZA", etiqueta: "Maestranza", nombre: "Rosa", apellido: "Benítez", puesto: "Auxiliar de limpieza", sector: "Maestranza" },
+  { usuario: "direccion", rol: "DIRECCION", etiqueta: "Dirección", nombre: "Laura", apellido: "Méndez", puesto: "Directora", sector: "Dirección General" },
+  { usuario: "comunicacion", rol: "COMUNICACION", etiqueta: "Calidad y comunicación", nombre: "Pablo", apellido: "Ríos", puesto: "Encargado de calidad y comunicación", sector: "Gestión de calidad y comunicación" },
+  { usuario: "referente.neuro", rol: "REFERENTE", etiqueta: "Referente de sector", nombre: "Marta", apellido: "Gómez", puesto: "Coordinadora de Neurorehabilitación Adultos", sector: "Neurorehabilitación · Adultos" },
+  { usuario: "terapista", rol: "PROFESIONAL", etiqueta: "Profesional", nombre: "Diego", apellido: "Sosa", puesto: "Terapista ocupacional", sector: "Neurorehabilitación · Adultos" },
+  { usuario: "administracion", rol: "ADMINISTRATIVO", etiqueta: "Administrativo", nombre: "Carla", apellido: "Núñez", puesto: "Administrativa", sector: "Administración y recepción" },
+  { usuario: "maestranza", rol: "MAESTRANZA", etiqueta: "Maestranza", nombre: "Rosa", apellido: "Benítez", puesto: "Auxiliar de limpieza", sector: "Mantenimiento y maestranza" },
 ];
 
 const TODOS: Permiso[] = [

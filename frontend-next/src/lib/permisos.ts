@@ -124,7 +124,10 @@ export function pestanaActiva(pathname: string, u: ConVista): ClavePantalla | nu
 }
 
 /** Adónde va cada persona al entrar. */
-export function destinoInicial(u: Pick<UsuarioActual, "debeCambiarPassword"> | null | undefined): string {
+export function destinoInicial(
+  u: (Pick<UsuarioActual, "debeCambiarPassword"> & Partial<Pick<UsuarioActual, "areaConfirmada">>) | null | undefined,
+): string {
   if (u?.debeCambiarPassword) return "/login?cambiar=1";
+  if (u?.areaConfirmada === false) return "/elegir-area";
   return PANTALLAS.inicio.href;
 }

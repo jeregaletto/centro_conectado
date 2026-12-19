@@ -67,7 +67,7 @@ class CentroConectadoApiTest {
     @Test
     void credencialesInvalidasYSinTokenDan401() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("usuario", "enfermero", "password", "mala"))))
+                        .content(json.writeValueAsString(Map.of("usuario", "terapista", "password", "mala"))))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.mensaje").value("Usuario o contraseña incorrectos"));
 
@@ -76,7 +76,7 @@ class CentroConectadoApiTest {
 
     @Test
     void inicioTraeAvisosFijadosYAgenda() throws Exception {
-        String token = login("enfermero");
+        String token = login("terapista");
         mvc.perform(get("/api/inicio").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nombre").value("Diego"))
@@ -100,7 +100,7 @@ class CentroConectadoApiTest {
     void maestranzaTildaTareasPeroNoPuedePublicar() throws Exception {
         String token = login("maestranza");
         JsonNode miPuesto = getJson("/api/mi-puesto", token);
-        assertThat(miPuesto.get("tareas").size()).isEqualTo(7);
+        assertThat(miPuesto.get("tareas").size()).isEqualTo(9);
         assertThat(miPuesto.get("referente").get("nombre").asText()).isEqualTo("Jorge Díaz");
         long tareaId = miPuesto.get("tareas").get(0).get("id").asLong();
 
@@ -118,9 +118,9 @@ class CentroConectadoApiTest {
 
     @Test
     void referenteSoloPublicaParaSuSector() throws Exception {
-        String token = login("referente.enf");
-        long enfermeria = sectorId(token, "ENFERMERIA");
-        long kinesiologia = sectorId(token, "KINESIOLOGIA");
+        String token = login("referente.neuro");
+        long enfermeria = sectorId(token, "NEURO_ADULTOS");
+        long kinesiologia = sectorId(token, "TRAUMATOLOGIA");
 
         mvc.perform(post("/api/avisos").header(HttpHeaders.AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -135,7 +135,7 @@ class CentroConectadoApiTest {
                         .content(json.writeValueAsString(Map.of("titulo", "Simulacro de evacuación",
                                 "cuerpo", "Jueves 10 h", "tipo", "URGENTE", "sectorIds", List.of(enfermeria)))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.sectores[0]").value("Enfermería"))
+                .andExpect(jsonPath("$.sectores[0]").value("Neurorehabilitación · Adultos"))
                 .andExpect(jsonPath("$.autorId").isNumber())
                 .andReturn().getResponse().getContentAsString();
         long avisoId = json.readTree(body).get("id").asLong();
@@ -143,8 +143,8 @@ class CentroConectadoApiTest {
         // Aparece en lo que el referente administra
         assertThat(getJson("/api/avisos/publicados", token).findValuesAsText("titulo")).contains("Simulacro de evacuación");
 
-        // El enfermero recibió la notificación del urgente, con link a la ruta del frontend
-        String tokenEnfermero = login("enfermero");
+        // El terapista recibió la notificación del urgente, con link a la ruta del frontend
+        String tokenEnfermero = login("terapista");
         long antes = getJson("/api/notificaciones/contador", tokenEnfermero).get("noLeidas").asLong();
         JsonNode notifs = getJson("/api/notificaciones?soloNoLeidas=true", tokenEnfermero);
         assertThat(notifs.findValuesAsText("tipo")).contains("AVISO_URGENTE");
@@ -176,8 +176,8 @@ class CentroConectadoApiTest {
 
     @Test
     void pedidoEntreAreasConEstados() throws Exception {
-        String tokenEnf = login("enfermero");
-        long kinesiologia = sectorId(tokenEnf, "KINESIOLOGIA");
+        String tokenEnf = login("terapista");
+        long kinesiologia = sectorId(tokenEnf, "TRAUMATOLOGIA");
 
         String body = mvc.perform(post("/api/pedidos").header(HttpHeaders.AUTHORIZATION, bearer(tokenEnf))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -214,7 +214,7 @@ class CentroConectadoApiTest {
 
     @Test
     void buzonAnonimoNoGuardaAutor() throws Exception {
-        String token = login("enfermero");
+        String token = login("terapista");
         String body = mvc.perform(post("/api/buzon").header(HttpHeaders.AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("tipo", "RECLAMO", "asunto", "Ruido en office",
@@ -240,7 +240,7 @@ class CentroConectadoApiTest {
                 assertThat(m.get("autor").isNull()).isTrue();
             }
         }
-        // Y el enfermero no puede entrar a gestión
+        // Y el terapista no puede entrar a gestión
         mvc.perform(get("/api/buzon/gestion").header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(status().isForbidden());
     }

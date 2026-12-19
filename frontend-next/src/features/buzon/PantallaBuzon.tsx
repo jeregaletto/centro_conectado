@@ -57,7 +57,7 @@ export function PantallaBuzon({ codigoInicial, seguimientoInicial, errorSeguimie
 
   return (
     <>
-      <Encabezado titulo="Buzón" subtitulo="Consultas, sugerencias y reclamos. Te respondemos en 72 h." />
+      <Encabezado titulo="Buzón" subtitulo="Para el personal del Centro: consultas, sugerencias y reclamos. Te respondemos en 72 h." />
       <Contenido>
         <div role="status" aria-live="polite">
           {enviado && (

@@ -55,7 +55,7 @@ class PdfBibliotecaIT {
 
     @Test
     void enfermeroAbreElPdfDeSuSectorConLosEncabezadosSeguros() throws Exception {
-        MvcResult r = pdf("enfermero", id(PASE_DE_GUARDIA))
+        MvcResult r = pdf("terapista", id(PASE_DE_GUARDIA))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
@@ -92,7 +92,7 @@ class PdfBibliotecaIT {
         assertThat(Path.of("biblioteca-pdf", "guardia-de-fin-de-semana-2025.pdf")).isRegularFile();
         assertThat(Path.of("biblioteca-pdf", "manual-del-sistema-de-turnos-anterior.pdf")).isRegularFile();
 
-        pdf("enfermero", id(VENCIDO)).andExpect(status().isNotFound());
+        pdf("terapista", id(VENCIDO)).andExpect(status().isNotFound());
         pdf("direccion", id(VENCIDO)).andExpect(status().isNotFound());
         pdf("direccion", id(INACTIVO)).andExpect(status().isNotFound());
     }
@@ -115,8 +115,8 @@ class PdfBibliotecaIT {
         long externo = biblioteca.crear(new GuardarDocumentoRequest("Organigrama (enlace externo)", null,
                 CategoriaDocumento.INSTITUCIONAL, "https://drive.google.com/ficticio", null, null, null), comunicacion).id();
 
-        pdf("enfermero", externo).andExpect(status().isNotFound());
-        mvc.perform(get("/api/biblioteca").header(HttpHeaders.AUTHORIZATION, bearer("enfermero")))
+        pdf("terapista", externo).andExpect(status().isNotFound());
+        mvc.perform(get("/api/biblioteca").header(HttpHeaders.AUTHORIZATION, bearer("terapista")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == " + externo + ")].tienePdf").value(false))
                 .andExpect(jsonPath("$[?(@.id == " + id(PASE_DE_GUARDIA) + ")].tienePdf").value(true));

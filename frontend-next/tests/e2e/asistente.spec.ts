@@ -103,8 +103,8 @@ async function finalVisible(page: Page) {
 }
 
 test.describe("asistente de la biblioteca", () => {
-  test("enfermero pregunta por el pase de guardia, ve la cita y abre el PDF", async ({ page }) => {
-    await ingresar(page, "enfermero");
+  test("terapista pregunta por el pase de guardia, ve la cita y abre el PDF", async ({ page }) => {
+    await ingresar(page, "terapista");
     const id = await idDelDocumento(page, PASE_DE_GUARDIA);
     const enviadas = await simularAsistente(page);
 
@@ -155,7 +155,7 @@ test.describe("asistente de la biblioteca", () => {
     test.use({ viewport: { width: 1280, height: 900 } });
 
     test("dos preguntas seguidas quedan en el historial, en orden, cada una con su fuente", async ({ page }) => {
-      await ingresar(page, "enfermero");
+      await ingresar(page, "terapista");
       const enviadas = await simularAsistente(page);
       await page.goto("/biblioteca");
       const { log } = chat(page);
@@ -184,7 +184,7 @@ test.describe("asistente de la biblioteca", () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test("la barra de la pregunta queda arriba de la navegación y no tapa la última respuesta", async ({ page }) => {
-      await ingresar(page, "enfermero");
+      await ingresar(page, "terapista");
       await simularAsistente(page);
       await page.goto("/biblioteca");
       const { campo, enviar } = chat(page);
@@ -205,8 +205,8 @@ test.describe("asistente de la biblioteca", () => {
     });
   });
 
-  test("kinesio no puede abrir el PDF de Enfermería aunque conozca la ruta", async ({ page }) => {
-    await ingresar(page, "enfermero");
+  test("kinesio no puede abrir el PDF de Neurorehabilitación Adultos aunque conozca la ruta", async ({ page }) => {
+    await ingresar(page, "terapista");
     const id = await idDelDocumento(page, PASE_DE_GUARDIA);
     await page.context().clearCookies();
 
@@ -217,7 +217,7 @@ test.describe("asistente de la biblioteca", () => {
   });
 
   test("la pantalla muestra lo que dice /estado (en el backend de demo sin pgvector, no disponible)", async ({ page }) => {
-    await ingresar(page, "enfermero");
+    await ingresar(page, "terapista");
     const estado = (await (await page.request.get("/api/proxy/biblioteca/asistente/estado")).json()) as {
       habilitado: boolean;
     };

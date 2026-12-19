@@ -94,7 +94,7 @@ class AsistenteEndpointIT {
         String texto = "La heladera de vacunas se controla a las 8 y a las 20 horas.";
         long id = crearConTexto("Heladera de vacunas (endpoint)", null, texto);
 
-        preguntar("enfermero", "¿La heladera de vacunas se controla a las 8 y a las 20 horas?")
+        preguntar("terapista", "¿La heladera de vacunas se controla a las 8 y a las 20 horas?")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.encontrado").value(true))
                 .andExpect(jsonPath("$.respuesta").value("Respuesta de prueba."))
@@ -108,7 +108,7 @@ class AsistenteEndpointIT {
 
     @Test
     void sinContextoRespondeNoEncontreSinLlamarAlModelo() throws Exception {
-        preguntar("enfermero", "Receta de empanadas salteñas al horno")
+        preguntar("terapista", "Receta de empanadas salteñas al horno")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.encontrado").value(false))
                 .andExpect(jsonPath("$.respuesta").value(AsistenteService.SIN_RESPUESTA))
@@ -119,13 +119,13 @@ class AsistenteEndpointIT {
     @Test
     void laPreguntaSeValidaEnSuCampoAntesDeLlamarANada() throws Exception {
         int antes = embeddings.llamadas();
-        preguntar("enfermero", "   ")
+        preguntar("terapista", "   ")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value("Escribí una pregunta"));
-        preguntar("enfermero", "a".repeat(501))
+        preguntar("terapista", "a".repeat(501))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value("La pregunta puede tener hasta 500 caracteres"));
-        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, bearer("enfermero"))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, bearer("terapista"))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         assertThat(embeddings.llamadas()).isEqualTo(antes);
@@ -134,7 +134,7 @@ class AsistenteEndpointIT {
     @Test
     void unaPreguntaConDatosDePacienteSeRechazaSinSalirDelServidor() throws Exception {
         int antes = embeddings.llamadas();
-        preguntar("enfermero", "¿Cómo sigo con el paciente Pérez, DNI 30.123.456?")
+        preguntar("terapista", "¿Cómo sigo con el paciente Pérez, DNI 30.123.456?")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value(DetectorDatosPersonales.MENSAJE));
         assertThat(embeddings.llamadas()).as("ni siquiera se vectoriza").isEqualTo(antes);
@@ -144,15 +144,15 @@ class AsistenteEndpointIT {
     @Test
     void losCamposExtraDelPedidoNoCambianElAlcance() throws Exception {
         String texto = "El armario de equipos se abre con el código KIN-SAUCE-77.";
-        crearConTexto("Armario de kinesiología (endpoint)", sectores.findByCodigo("KINESIOLOGIA").orElseThrow().getId(),
+        crearConTexto("Armario de kinesiología (endpoint)", sectores.findByCodigo("TRAUMATOLOGIA").orElseThrow().getId(),
                 texto);
         Map<String, Object> cuerpo = new HashMap<>();
         cuerpo.put("pregunta", texto);
-        cuerpo.put("sectorId", sectores.findByCodigo("KINESIOLOGIA").orElseThrow().getId());
+        cuerpo.put("sectorId", sectores.findByCodigo("TRAUMATOLOGIA").orElseThrow().getId());
         cuerpo.put("verTodo", true);
         cuerpo.put("rol", "DIRECCION");
 
-        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, bearer("enfermero"))
+        mvc.perform(post(URL).header(HttpHeaders.AUTHORIZATION, bearer("terapista"))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(cuerpo)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.encontrado").value(false));
@@ -179,7 +179,7 @@ class AsistenteEndpointIT {
     void siGeminiSeQuedaSinCuotaResponde503ConMensajeClaro() throws Exception {
         embeddings.fallarCon(new ProveedorIaException(Motivo.LIMITE_CUOTA, 429, 2, "RESOURCE_EXHAUSTED"));
 
-        preguntar("enfermero", "¿Qué hago si falta personal?")
+        preguntar("terapista", "¿Qué hago si falta personal?")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.mensaje").value(AsistenteNoDisponibleException.MENSAJE));
     }
@@ -198,7 +198,7 @@ class AsistenteEndpointIT {
         long id = crearConTexto("Camilla de traslado (fragmentos)", null, texto);
         int antes = embeddings.llamadas();
 
-        buscar("enfermero", "¿La camilla de traslado se revisa los lunes a las 7?")
+        buscar("terapista", "¿La camilla de traslado se revisa los lunes a las 7?")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fragmentos[0].fragmentoId").isNumber())
                 .andExpect(jsonPath("$.fragmentos[0].documentoId").value(id))
@@ -218,16 +218,16 @@ class AsistenteEndpointIT {
         crearConTexto("Desfibrilador del pasillo (fragmentos)", null, texto);
         String pregunta = "¿El desfibrilador del pasillo se prueba los viernes?";
 
-        preguntar("enfermero", pregunta).andExpect(status().isOk());
+        preguntar("terapista", pregunta).andExpect(status().isOk());
         List<Long> alModelo = llm.llamadas().get(0).contexto().stream().map(FragmentoDeContexto::id).toList();
-        JsonNode paraElAgente = cuerpo(buscar("enfermero", pregunta).andExpect(status().isOk()));
+        JsonNode paraElAgente = cuerpo(buscar("terapista", pregunta).andExpect(status().isOk()));
 
         assertThat(valores(paraElAgente, "fragmentoId")).isNotEmpty().isEqualTo(alModelo);
     }
 
     @Test
     void sinNadaSobreElUmbralLaListaVieneVacia() throws Exception {
-        buscar("enfermero", "Receta de empanadas salteñas al horno")
+        buscar("terapista", "Receta de empanadas salteñas al horno")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.fragmentos.length()").value(0));
         assertThat(llm.llamadas()).isEmpty();
@@ -236,7 +236,7 @@ class AsistenteEndpointIT {
     @Test
     void losFragmentosSonSoloLosQuePermiteElTokenAunqueElPedidoTraigaOtrosCampos() throws Exception {
         String texto = "La llave del gimnasio de kinesiología tiene el código KIN-ROMERO-31.";
-        long kinesiologia = sectores.findByCodigo("KINESIOLOGIA").orElseThrow().getId();
+        long kinesiologia = sectores.findByCodigo("TRAUMATOLOGIA").orElseThrow().getId();
         long id = crearConTexto("Llave del gimnasio (fragmentos)", kinesiologia, texto);
         Map<String, Object> pedido = new HashMap<>();
         pedido.put("pregunta", texto);
@@ -244,7 +244,7 @@ class AsistenteEndpointIT {
         pedido.put("verTodo", true);
         pedido.put("rol", "DIRECCION");
 
-        JsonNode delEnfermero = cuerpo(mvc.perform(post(URL_FRAGMENTOS).header(HttpHeaders.AUTHORIZATION, bearer("enfermero"))
+        JsonNode delEnfermero = cuerpo(mvc.perform(post(URL_FRAGMENTOS).header(HttpHeaders.AUTHORIZATION, bearer("terapista"))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(pedido)))
                 .andExpect(status().isOk()));
         assertThat(valores(delEnfermero, "documentoId")).doesNotContain(id);
@@ -256,13 +256,13 @@ class AsistenteEndpointIT {
     @Test
     void laBusquedaSeValidaYRechazaDatosDePacienteSinVectorizar() throws Exception {
         int antes = embeddings.llamadas();
-        buscar("enfermero", "   ")
+        buscar("terapista", "   ")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value("Escribí una pregunta"));
-        buscar("enfermero", "a".repeat(501))
+        buscar("terapista", "a".repeat(501))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value("La pregunta puede tener hasta 500 caracteres"));
-        buscar("enfermero", "¿Cómo sigo con el paciente Pérez, DNI 30.123.456?")
+        buscar("terapista", "¿Cómo sigo con el paciente Pérez, DNI 30.123.456?")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.pregunta").value(DetectorDatosPersonales.MENSAJE));
         assertThat(embeddings.llamadas()).as("ni siquiera se vectoriza").isEqualTo(antes);
@@ -296,7 +296,7 @@ class AsistenteEndpointIT {
     void siGeminiSeQuedaSinCuotaLaBusquedaResponde503ConMensajeClaro() throws Exception {
         embeddings.fallarCon(new ProveedorIaException(Motivo.LIMITE_CUOTA, 429, 2, "RESOURCE_EXHAUSTED"));
 
-        buscar("enfermero", "¿Qué hago si falta personal?")
+        buscar("terapista", "¿Qué hago si falta personal?")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.mensaje").value(AsistenteNoDisponibleException.MENSAJE));
     }

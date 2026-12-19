@@ -61,6 +61,18 @@ public class Usuario {
     @Column(name = "debe_cambiar_password", nullable = false)
     private boolean debeCambiarPassword = true;
 
+    /** FALSE: en el próximo ingreso tiene que confirmar o elegir su área (altas nuevas). */
+    @Column(name = "area_confirmada", nullable = false)
+    private boolean areaConfirmada = false;
+
+    /** Último cambio de área hecho por la propia persona: limita a uno cada 24 h. */
+    @Column(name = "area_cambiada_en")
+    private LocalDateTime areaCambiadaEn;
+
+    /** Los JWT emitidos antes de este momento dejan de valer: llevan el área o el rol viejos. */
+    @Column(name = "tokens_validos_desde")
+    private LocalDateTime tokensValidosDesde;
+
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
 
@@ -109,4 +121,10 @@ public class Usuario {
     public boolean isDebeCambiarPassword() { return debeCambiarPassword; }
     public void setDebeCambiarPassword(boolean debeCambiarPassword) { this.debeCambiarPassword = debeCambiarPassword; }
     public LocalDateTime getCreadoEn() { return creadoEn; }
+    public boolean isAreaConfirmada() { return areaConfirmada; }
+    public void setAreaConfirmada(boolean areaConfirmada) { this.areaConfirmada = areaConfirmada; }
+    public LocalDateTime getAreaCambiadaEn() { return areaCambiadaEn; }
+    public void setAreaCambiadaEn(LocalDateTime areaCambiadaEn) { this.areaCambiadaEn = areaCambiadaEn; }
+    public LocalDateTime getTokensValidosDesde() { return tokensValidosDesde; }
+    public void setTokensValidosDesde(LocalDateTime tokensValidosDesde) { this.tokensValidosDesde = tokensValidosDesde; }
 }
