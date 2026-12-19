@@ -73,19 +73,19 @@ describe("reglas de dominio", () => {
   });
 
   const aviso = { titulo: "t", cuerpo: "c", tipo: "NOVEDAD", fijado: false, requiereLectura: true, vigenteHasta: null };
-  const ENFERMERIA = 4;
+  const NEURO = 4;
   const KINESIOLOGIA = 5;
 
   it("el referente solo publica para su sector (campo sectorIds)", () => {
-    const referente = avisoSchema({ general: false, sectorPropio: ENFERMERIA });
-    expect(referente.safeParse({ ...aviso, sectorIds: [ENFERMERIA] }).success).toBe(true);
+    const referente = avisoSchema({ general: false, sectorPropio: NEURO });
+    expect(referente.safeParse({ ...aviso, sectorIds: [NEURO] }).success).toBe(true);
     expect(referente.safeParse({ ...aviso, sectorIds: [] }).success).toBe(true);
     expect(errores(referente.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA] }))).toEqual({ sectorIds: MENSAJE_SOLO_TU_SECTOR });
   });
 
   it("Dirección publica para cualquier sector o todo el Centro", () => {
     const direccion = avisoSchema({ general: true, sectorPropio: 1 });
-    expect(direccion.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA, ENFERMERIA] }).success).toBe(true);
+    expect(direccion.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA, NEURO] }).success).toBe(true);
     expect(direccion.safeParse({ ...aviso, sectorIds: [] }).success).toBe(true);
   });
 

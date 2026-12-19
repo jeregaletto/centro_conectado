@@ -119,7 +119,7 @@ class CentroConectadoApiTest {
     @Test
     void referenteSoloPublicaParaSuSector() throws Exception {
         String token = login("referente.neuro");
-        long enfermeria = sectorId(token, "NEURO_ADULTOS");
+        long neuro = sectorId(token, "NEURO_ADULTOS");
         long kinesiologia = sectorId(token, "TRAUMATOLOGIA");
 
         mvc.perform(post("/api/avisos").header(HttpHeaders.AUTHORIZATION, bearer(token))
@@ -133,7 +133,7 @@ class CentroConectadoApiTest {
         String body = mvc.perform(post("/api/avisos").header(HttpHeaders.AUTHORIZATION, bearer(token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("titulo", "Simulacro de evacuación",
-                                "cuerpo", "Jueves 10 h", "tipo", "URGENTE", "sectorIds", List.of(enfermeria)))))
+                                "cuerpo", "Jueves 10 h", "tipo", "URGENTE", "sectorIds", List.of(neuro)))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.sectores[0]").value("Neurorehabilitación · Adultos"))
                 .andExpect(jsonPath("$.autorId").isNumber())
@@ -144,17 +144,17 @@ class CentroConectadoApiTest {
         assertThat(getJson("/api/avisos/publicados", token).findValuesAsText("titulo")).contains("Simulacro de evacuación");
 
         // El terapista recibió la notificación del urgente, con link a la ruta del frontend
-        String tokenEnfermero = login("terapista");
-        long antes = getJson("/api/notificaciones/contador", tokenEnfermero).get("noLeidas").asLong();
-        JsonNode notifs = getJson("/api/notificaciones?soloNoLeidas=true", tokenEnfermero);
+        String tokenTerapista = login("terapista");
+        long antes = getJson("/api/notificaciones/contador", tokenTerapista).get("noLeidas").asLong();
+        JsonNode notifs = getJson("/api/notificaciones?soloNoLeidas=true", tokenTerapista);
         assertThat(notifs.findValuesAsText("tipo")).contains("AVISO_URGENTE");
         assertThat(notifs.findValuesAsText("link")).contains("/inicio?aviso=" + avisoId);
 
         // Al leer el aviso, su notificación se baja sola
-        mvc.perform(post("/api/avisos/" + avisoId + "/leido").header(HttpHeaders.AUTHORIZATION, bearer(tokenEnfermero)))
+        mvc.perform(post("/api/avisos/" + avisoId + "/leido").header(HttpHeaders.AUTHORIZATION, bearer(tokenTerapista)))
                 .andExpect(status().isOk());
-        assertThat(getJson("/api/notificaciones/contador", tokenEnfermero).get("noLeidas").asLong()).isEqualTo(antes - 1);
-        assertThat(getJson("/api/notificaciones?soloNoLeidas=true", tokenEnfermero).findValuesAsText("link"))
+        assertThat(getJson("/api/notificaciones/contador", tokenTerapista).get("noLeidas").asLong()).isEqualTo(antes - 1);
+        assertThat(getJson("/api/notificaciones?soloNoLeidas=true", tokenTerapista).findValuesAsText("link"))
                 .doesNotContain("/inicio?aviso=" + avisoId);
     }
 

@@ -244,10 +244,10 @@ class AsistenteEndpointIT {
         pedido.put("verTodo", true);
         pedido.put("rol", "DIRECCION");
 
-        JsonNode delEnfermero = cuerpo(mvc.perform(post(URL_FRAGMENTOS).header(HttpHeaders.AUTHORIZATION, bearer("terapista"))
+        JsonNode delTerapista = cuerpo(mvc.perform(post(URL_FRAGMENTOS).header(HttpHeaders.AUTHORIZATION, bearer("terapista"))
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(pedido)))
                 .andExpect(status().isOk()));
-        assertThat(valores(delEnfermero, "documentoId")).doesNotContain(id);
+        assertThat(valores(delTerapista, "documentoId")).doesNotContain(id);
 
         // Control: quien sí puede verlo, con la misma pregunta, lo recibe.
         assertThat(valores(cuerpo(buscar("kinesio", texto).andExpect(status().isOk())), "documentoId")).contains(id);

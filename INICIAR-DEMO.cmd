@@ -165,10 +165,11 @@ echo [6/6] Abriendo http://localhost:3000
 start "" http://localhost:3000
 echo.
 echo  Usuarios de demo (contraseña para todos: Centro2026!):
-echo    enfermero, referente.enf      Enfermería
-echo    kinesio, referente.kin        Kinesiología
-echo    maestranza, referente.mae     Maestranza
+echo    terapista, referente.neuro    Neurorehabilitación Adultos
+echo    kinesio, referente.trauma     Traumatología
+echo    maestranza, referente.mae     Mantenimiento
 echo    administracion                Administración
+echo    ingresante                    primer ingreso: confirma su área
 echo    direccion, comunicacion       ven todo
 echo.
 echo  El asistente está en Más ^> Biblioteca. Documentos ficticios: nunca escribas datos de pacientes.

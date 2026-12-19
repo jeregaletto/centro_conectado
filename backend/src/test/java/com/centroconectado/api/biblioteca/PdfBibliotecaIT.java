@@ -42,9 +42,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Import(AsistenteConPgvector.class)
 class PdfBibliotecaIT {
 
-    private static final String PASE_DE_GUARDIA = "Protocolo de pase de guardia"; // Enfermería
+    private static final String PASE_DE_GUARDIA = "Protocolo de pase de guardia"; // Neurorehabilitación Adultos
     private static final String HIGIENE_DE_MANOS = "Protocolo de higiene de manos"; // todo el Centro
-    private static final String VENCIDO = "Guardia de fin de semana 2025"; // Enfermería, venció
+    private static final String VENCIDO = "Guardia de fin de semana 2025"; // Neurorehabilitación Adultos, venció
     private static final String INACTIVO = "Manual del sistema de turnos anterior"; // dado de baja
 
     @Autowired private MockMvc mvc;
@@ -54,7 +54,7 @@ class PdfBibliotecaIT {
     @Autowired private UsuarioRepository usuarios;
 
     @Test
-    void enfermeroAbreElPdfDeSuSectorConLosEncabezadosSeguros() throws Exception {
+    void terapistaAbreElPdfDeSuSectorConLosEncabezadosSeguros() throws Exception {
         MvcResult r = pdf("terapista", id(PASE_DE_GUARDIA))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE))
@@ -72,7 +72,7 @@ class PdfBibliotecaIT {
     }
 
     @Test
-    void kinesioNoVeElDeEnfermeriaYRecibeLoMismoQueSiNoExistiera() throws Exception {
+    void kinesioNoVeElDeNeuroYRecibeLoMismoQueSiNoExistiera() throws Exception {
         JsonNode ajeno = cuerpo(pdf("kinesio", id(PASE_DE_GUARDIA)).andExpect(status().isNotFound()));
         JsonNode inexistente = cuerpo(pdf("kinesio", 999_999).andExpect(status().isNotFound()));
 

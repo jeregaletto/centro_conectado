@@ -139,14 +139,14 @@ class PermisosAsistenteIT {
         String codigo = "HELADERA-GIRASOL-88";
         long id = crearConTexto("Rotación de heladeras", sector("NEURO_ADULTOS"),
                 "Control de temperatura de heladeras cada mañana. Código " + codigo + ".");
-        UsuarioAutenticado enfermero = usuario("terapista");
+        UsuarioAutenticado terapista = usuario("terapista");
         UsuarioAutenticado direccion = usuario("direccion");
-        assertThat(encuentra(enfermero, codigo)).isTrue();
+        assertThat(encuentra(terapista, codigo)).isTrue();
 
         jdbc.update("UPDATE documentos SET vigente_hasta = ? WHERE id = ?", LocalDateTime.now(clock).minusMinutes(1), id);
 
         assertThat(fragmentos.contarDeDocumento(id)).as("no hay purga: los fragmentos siguen en el índice").isPositive();
-        assertThat(encuentra(enfermero, codigo)).isFalse();
+        assertThat(encuentra(terapista, codigo)).isFalse();
         assertThat(encuentra(direccion, codigo)).isFalse();
         assertThat(biblioteca.listar(direccion, null, null, null)).extracting(DocumentoDto::id).doesNotContain(id);
     }
@@ -156,9 +156,9 @@ class PermisosAsistenteIT {
         String codigo = "ROPERIA-ACACIA-15";
         long id = crearConTexto("Horarios de ropería", sector("NEURO_ADULTOS"),
                 "La ropería abre a las 7 y cierra a las 19. Código " + codigo + ".");
-        UsuarioAutenticado enfermero = usuario("terapista");
+        UsuarioAutenticado terapista = usuario("terapista");
         UsuarioAutenticado kinesio = usuario("kinesio");
-        assertThat(encuentra(enfermero, codigo)).isTrue();
+        assertThat(encuentra(terapista, codigo)).isTrue();
         assertThat(encuentra(kinesio, codigo)).isFalse();
         int llamadasAntes = embeddings.llamadas();
 
@@ -166,7 +166,7 @@ class PermisosAsistenteIT {
                 "/docs/prueba.pdf", sector("TRAUMATOLOGIA"), "1.0", null));
 
         assertThat(encuentra(kinesio, codigo)).isTrue();
-        assertThat(encuentra(enfermero, codigo)).isFalse();
+        assertThat(encuentra(terapista, codigo)).isFalse();
         assertThat(embeddings.llamadas()).as("cambiar el sector no reindexa").isEqualTo(llamadasAntes);
     }
 
@@ -245,10 +245,10 @@ class PermisosAsistenteIT {
     void conElUmbralConfiguradoSinContextoNoSeLlamaAlModeloYConContextoSi() {
         String texto = "El carro de paro se revisa los lunes con la planilla celeste.";
         long id = crearConTexto("Carro de paro (prueba)", null, texto);
-        UsuarioAutenticado enfermero = usuario("terapista");
+        UsuarioAutenticado terapista = usuario("terapista");
         int embeddingsAntes = embeddings.llamadas();
 
-        RespuestaAsistenteDto conContexto = asistente.consultar(enfermero, "¿El carro de paro se revisa los lunes con la planilla celeste?");
+        RespuestaAsistenteDto conContexto = asistente.consultar(terapista, "¿El carro de paro se revisa los lunes con la planilla celeste?");
 
         assertThat(llm.llamadas()).hasSize(1);
         assertThat(llm.llamadas().get(0).contexto()).extracting(FragmentoDeContexto::documento)
@@ -256,7 +256,7 @@ class PermisosAsistenteIT {
         assertThat(conContexto.encontrado()).isTrue();
         assertThat(conContexto.fuentes()).containsExactly(new FuenteDto(id, "Carro de paro (prueba)", "1.0", 1, texto, true));
 
-        RespuestaAsistenteDto sinContexto = asistente.consultar(enfermero, "Receta de empanadas salteñas al horno");
+        RespuestaAsistenteDto sinContexto = asistente.consultar(terapista, "Receta de empanadas salteñas al horno");
 
         assertThat(sinContexto.encontrado()).isFalse();
         assertThat(sinContexto.respuesta()).isEqualTo(AsistenteService.SIN_RESPUESTA);
