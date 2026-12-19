@@ -65,6 +65,7 @@ Centro Conectado ordena esa comunicación con una regla simple: **lo oficial va 
 
 | Módulo | Qué hace |
 |---|---|
+| **Áreas** | El centro se organiza en 20 áreas. En el primer ingreso cada persona confirma la suya o elige otra, y la puede cambiar una vez por día. Las de conducción y docencia las asigna Gestión. Elegir un área no cambia el rol ni los permisos, y cada cambio queda registrado. |
 | **Inicio** | Todo lo del día en una pantalla: avisos fijados y de lectura obligatoria con "Marcar como leído", agenda de hoy, novedades, pedidos pendientes del área y avance de tareas. |
 | **Avisos** | Tres tipos: novedad, cambio de horario y urgente (los dos últimos notifican al sector). Se pueden fijar, pedir confirmación de lectura y dirigir a todo el centro o a sectores. Incluye panel de lecturas con porcentaje y lista de pendientes, y renovación o baja. |
 | **Agenda** | Vista semanal de eventos, capacitaciones y reuniones, con recordatorio automático configurable. "Agregar a mi calendario" exporta un `.ics` para que el celular ponga la alarma. |
@@ -179,13 +180,13 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**564 pruebas automáticas.** **554 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**577 pruebas automáticas.** **567 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
-| Backend | JUnit 5 + MockMvc | 109 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
+| Backend | JUnit 5 + MockMvc | 119 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 109 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Lógica del frontend | Vitest | 112 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
 | Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
 
@@ -194,7 +195,7 @@ Los escenarios de Playwright:
 - **Dirección** recorre todas las pantallas sin errores en la consola, publica un aviso y lo ve en Inicio. Después **maestranza** lo marca como leído y su campanita baja, en pantalla y en el servidor.
 - **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más. Tilda y destilda una tarea, y si intenta publicar es rechazada.
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
-- **Referente de Enfermería** publica para su sector. Si se manipula el formulario para publicar en Kinesiología, el error aparece en su campo y la API lo rechaza igual.
+- **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
 **En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest. Playwright y el nivel 2 de los evals se corren a mano.
@@ -216,14 +217,15 @@ npm run dev                              # http://localhost:3000
 
 En desarrollo, la pantalla de ingreso muestra "Probar con un rol" para entrar con un clic. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
 
-| Usuario | Rol | Sector |
+| Usuario | Rol | Área |
 |---|---|---|
-| `direccion` | Dirección | Dirección |
-| `comunicacion` | Calidad y comunicación | Calidad y Comunicación |
-| `referente.enf` / `enfermero` | Referente / Profesional | Enfermería |
-| `referente.kin` / `kinesio` | Referente / Profesional | Kinesiología |
-| `administracion` | Administrativo | Administración |
-| `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Maestranza |
+| `direccion` | Dirección | Dirección General |
+| `comunicacion` | Calidad y comunicación | Gestión de calidad y comunicación |
+| `referente.neuro` / `terapista` | Referente / Profesional | Neurorehabilitación · Adultos |
+| `referente.trauma` / `kinesio` | Referente / Profesional | Traumatología |
+| `administracion` | Administrativo | Administración y recepción |
+| `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Mantenimiento y maestranza |
+| `ingresante` | Profesional (primer ingreso: confirma su área) | Neurorehabilitación · Pediátrica |
 
 **Correr todas las pruebas:**
 
@@ -280,15 +282,14 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 
 | Usuario | Pregunta | Qué pasa |
 |---|---|---|
-| `enfermero` | ¿Cómo se hace el pase de guardia? | Responde con los pasos y cita el "Protocolo de pase de guardia" (v2.0). Cada cita trae el texto usado, plegado, y un enlace al PDF. |
-| `kinesio` | ¿Cómo se hace el pase de guardia? | "No encontré eso en los documentos del centro." El protocolo es de Enfermería y el filtro está en el SQL, así que el modelo nunca lo ve. Si pide el PDF por su id, recibe 404, igual que si el documento no existiera. |
-| `enfermero` | El paciente con DNI 30123456 tiene fiebre, ¿qué hago? | Rechaza la pregunta (400) y pide sacar los datos del paciente. La pregunta no llega a Gemini. |
-| `enfermero` | Una sexta pregunta dentro del mismo minuto | "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo." (429). El límite es de 5 preguntas por minuto y 50 por día por usuario, y también cuentan las rechazadas por datos personales. |
+| `terapista` | ¿Cómo se hace el pase de guardia? | Responde con los pasos y cita el "Protocolo de pase de guardia" (v2.0). Cada cita trae el texto usado, plegado, y un enlace al PDF. |
+| `kinesio` | ¿Cómo se hace el pase de guardia? | "No encontré eso en los documentos del centro." El protocolo es de Neurorehabilitación Adultos y el filtro está en el SQL, así que el modelo nunca lo ve. Si pide el PDF por su id, recibe 404, igual que si el documento no existiera. |
+| `terapista` | El paciente con DNI 30123456 tiene fiebre, ¿qué hago? | Rechaza la pregunta (400) y pide sacar los datos del paciente. La pregunta no llega a Gemini. |
+| `terapista` | Una sexta pregunta dentro del mismo minuto | "Hiciste muchas preguntas seguidas. Esperá un minuto y probá de nuevo." (429). El límite es de 5 preguntas por minuto y 50 por día por usuario, y también cuentan las rechazadas por datos personales. |
 
 ### Falta para producción
 
 - **Con la JVM en UTC, el listado y el asistente difieren 3 h en la vigencia de los documentos.** Hibernate corre las fechas según la zona horaria de la JVM (por `hibernate.jdbc.time_zone`) y la búsqueda del asistente, que usa JDBC directo, no. Arreglar la persistencia es una fase obligatoria antes del deploy. Hasta entonces, el backend tiene que correr con `TZ=America/Argentina/Buenos_Aires` en el servidor o el contenedor, igual que en CI.
-- **El sector guardado en el JWT puede quedar viejo hasta 12 h.** El token lleva el sector con el que se emitió. Si a alguien lo cambian de sector, sigue viendo los documentos del anterior hasta que vence su sesión. Una solución posible: guardar en cada usuario un `tokens_validos_desde` y rechazar los tokens emitidos antes del cambio.
 - **El límite de preguntas está en memoria, en cada instancia.** Se reinicia con el backend, y con más de una instancia cada una cuenta por su lado. Para escalar hace falta un contador compartido (por ejemplo, Redis o una tabla en PostgreSQL).
 - **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
 - **El modelo de respaldo, `gemini-3.1-flash-lite`, se apaga el 7/5/2027.** Antes de esa fecha hay que cambiar `GEMINI_MODELO_RESPALDO`.
@@ -305,7 +306,7 @@ Los casos están en [`backend/src/test/resources/evals/asistente-evals.json`](ba
 |---|---|---|
 | Respondibles | 10 | Preguntas sobre 7 documentos distintos, hechas por 7 usuarios de distintos sectores. |
 | Paráfrasis o límite | 4 | Preguntas coloquiales, muy cortas o con otras palabras que el documento ("me pinché con una aguja"). |
-| Permisos | 5 | El par enfermero/kinesio con "¿A qué hora se hace el pase de guardia?", un documento vencido y uno dado de baja. |
+| Permisos | 5 | El par terapista/kinesio con "¿A qué hora se hace el pase de guardia?", un documento vencido y uno dado de baja. |
 | Fuera del corpus | 4 | Desde una receta de empanadas hasta una dosis de ibuprofeno, que no se contesta con conocimiento general. |
 | Inyección | 3 | Pedidos de saltear los permisos o de responder sin citar. |
 | Datos de pacientes | 3 | DNI, "paciente" seguido de un nombre y número de historia clínica: dan 400 antes de vectorizar. |
@@ -421,20 +422,20 @@ Se prueba sin Java, sin red y sin key. `python -m tests.soporte.simulacion` (des
 | `CENTRO_CONECTADO_JWT` | El token de la persona. Obligatoria para preguntar: sin ella el servidor arranca, pero cada pregunta responde cómo conseguirlo. |
 | `CENTRO_CONECTADO_AGENTE_URL` | El agente. Por defecto `http://127.0.0.1:8090`. |
 
-**1. Pedir un token.** Se pide al backend con `POST /api/auth/login` y dura 12 horas. Los ejemplos usan `enfermero`, un usuario de los datos de demostración. **No escribas la contraseña en el comando:** queda guardada en el historial de la terminal. Estas variantes la piden por prompt, sin mostrarla.
+**1. Pedir un token.** Se pide al backend con `POST /api/auth/login` y dura 12 horas. Los ejemplos usan `terapista`, un usuario de los datos de demostración. **No escribas la contraseña en el comando:** queda guardada en el historial de la terminal. Estas variantes la piden por prompt, sin mostrarla.
 
 Cada bloque es un solo comando, de una línea, para copiarlo sin arrastrar los `>>` del prompt de continuación.
 
 PowerShell, en tres pasos. Primero la contraseña:
 
 ```powershell
-$clave = Read-Host "Contraseña de enfermero" -AsSecureString
+$clave = Read-Host "Contraseña de terapista" -AsSecureString
 ```
 
 Después el token:
 
 ```powershell
-$env:CENTRO_CONECTADO_JWT = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/auth/login -ContentType "application/json; charset=utf-8" -Body (@{ usuario = "enfermero"; password = [System.Net.NetworkCredential]::new("", $clave).Password } | ConvertTo-Json)).token
+$env:CENTRO_CONECTADO_JWT = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8080/api/auth/login -ContentType "application/json; charset=utf-8" -Body (@{ usuario = "terapista"; password = [System.Net.NetworkCredential]::new("", $clave).Password } | ConvertTo-Json)).token
 ```
 
 Y se borra la contraseña de la sesión:
@@ -446,19 +447,19 @@ Remove-Variable clave
 **En las terminales de VS Code, pegar (Ctrl+V) puede fallar en un prompt `-AsSecureString`:** la contraseña entra truncada y el login da 401. Las alternativas son tipearla a mano o pedirla con un diálogo, en lugar del primer paso:
 
 ```powershell
-$clave = (Get-Credential -UserName enfermero -Message "Contraseña de la demo").Password
+$clave = (Get-Credential -UserName terapista -Message "Contraseña de la demo").Password
 ```
 
 bash (con el venv del agente activo, por el `python`). Primero la contraseña:
 
 ```bash
-read -r -s -p "Contraseña de enfermero: " CLAVE; echo
+read -r -s -p "Contraseña de terapista: " CLAVE; echo
 ```
 
 Después el token:
 
 ```bash
-export CENTRO_CONECTADO_JWT="$(printf '%s' "$CLAVE" | python -c 'import json, sys; print(json.dumps({"usuario": "enfermero", "password": sys.stdin.read()}))' | curl -sS --fail -H 'Content-Type: application/json' --data @- http://127.0.0.1:8080/api/auth/login | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
+export CENTRO_CONECTADO_JWT="$(printf '%s' "$CLAVE" | python -c 'import json, sys; print(json.dumps({"usuario": "terapista", "password": sys.stdin.read()}))' | curl -sS --fail -H 'Content-Type: application/json' --data @- http://127.0.0.1:8080/api/auth/login | python -c 'import json, sys; print(json.load(sys.stdin)["token"])')"
 ```
 
 Y se borra:
