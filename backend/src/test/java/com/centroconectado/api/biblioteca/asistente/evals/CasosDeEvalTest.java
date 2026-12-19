@@ -54,7 +54,7 @@ class CasosDeEvalTest {
     }
 
     @Test
-    void laMismaPreguntaDelPaseDeGuardiaSeRespondeEnEnfermeriaYNoEnKinesiologia() {
+    void laMismaPreguntaDelPaseDeGuardiaSeRespondeEnNeuroYNoEnKinesiologia() {
         String pregunta = "¿A qué hora se hace el pase de guardia?";
         List<CasoEval> par = set.casos().stream().filter(c -> c.pregunta().equals(pregunta)).toList();
 

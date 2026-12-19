@@ -90,9 +90,9 @@ class BibliotecaListadoPermisosTest {
     void pedirOtroSectorPorParametroSoloAchicaNuncaAmplia() throws Exception {
         long kinesiologia = sectores.findByCodigo("TRAUMATOLOGIA").orElseThrow().getId();
 
-        JsonNode delEnfermero = listar("terapista", "?sectorId=" + kinesiologia);
-        assertThat(titulos(delEnfermero)).isNotEmpty().doesNotContainAnyElementsOf(RESTRINGIDOS.keySet());
-        for (JsonNode d : delEnfermero) {
+        JsonNode delTerapista = listar("terapista", "?sectorId=" + kinesiologia);
+        assertThat(titulos(delTerapista)).isNotEmpty().doesNotContainAnyElementsOf(RESTRINGIDOS.keySet());
+        for (JsonNode d : delTerapista) {
             assertThat(d.get("sector").isNull()).as(d.get("titulo").asText()).isTrue();
         }
 

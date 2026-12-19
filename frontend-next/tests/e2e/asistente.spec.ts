@@ -135,7 +135,7 @@ test.describe("asistente de la biblioteca", () => {
     await expect(citado).not.toHaveAttribute("open", "");
     await fuentes.getByText("Ver el texto citado").click();
     await expect(citado.getByText(/a las 6, a las 14 y a las 22 horas/)).toBeVisible();
-    await page.screenshot({ path: `${CAPTURAS}/enfermero-asistente.png` });
+    await page.screenshot({ path: `${CAPTURAS}/terapista-asistente.png` });
 
     // Abrir PDF: pestaña nueva, por el proxy, al endpoint con permisos (respuesta real del backend).
     const enlace = fuentes.getByRole("link", { name: `Abrir PDF: ${PASE_DE_GUARDIA}` });
@@ -171,7 +171,7 @@ test.describe("asistente de la biblioteca", () => {
       expect(orden.every((i) => i >= 0)).toBe(true);
       expect([...orden].sort((a, b) => a - b)).toEqual(orden);
       await finalVisible(page);
-      await page.screenshot({ path: `${CAPTURAS}/enfermero-asistente-chat.png` });
+      await page.screenshot({ path: `${CAPTURAS}/terapista-asistente-chat.png` });
 
       // "Nueva conversación" vacía el historial.
       await page.getByRole("button", { name: "Nueva conversación" }).click();
@@ -201,7 +201,7 @@ test.describe("asistente de la biblioteca", () => {
         expect(caja.y).toBeGreaterThanOrEqual(0);
       }
       await finalVisible(page);
-      await page.screenshot({ path: `${CAPTURAS}/enfermero-asistente-chat-mobile.png` });
+      await page.screenshot({ path: `${CAPTURAS}/terapista-asistente-chat-mobile.png` });
     });
   });
 
