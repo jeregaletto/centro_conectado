@@ -227,6 +227,16 @@ Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios d
 | `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Mantenimiento y maestranza |
 | `ingresante` | Profesional (primer ingreso: confirma su área) | Neurorehabilitación · Pediátrica |
 
+### Código de acceso a otras áreas (solo demo)
+
+Cada persona ve las tareas y el avance de su propia área. Para ver los de **otra área**, en solo lectura y sin cambiarse de área, en Gestión → Tareas se elige el área y aparece un cuadro que pide el **código de acceso**. En la demo es **`123CENTRO`**. Dirección y Calidad ven todas las áreas sin código.
+
+- **`123CENTRO` es solo de demo.** En producción se reemplaza por una autorización real por rol y área (por ejemplo, un permiso de lectura que asigna Gestión). Sin seed (`APP_SEED=false`, como en producción) ningún área tiene código y ninguna se puede desbloquear.
+- El código se configura en el backend con `app.demo.codigo-acceso-area` (variable `CODIGO_ACCESO_AREA`). Nunca está en el frontend ni en una migración: la columna `sectores.codigo_acceso_hash` (V5) guarda solo el hash BCrypt, y la completa el `DataSeeder` al arrancar, solo con `app.seed=true`.
+- La validación es del backend, en el servicio (`AccesoAreaService`). Con el código correcto, `POST /api/puesto/acceso-area` devuelve un token firmado, atado a la persona y al área, de solo lectura, que vence a los 30 minutos (`app.demo.desbloqueo-minutos`). El frontend lo guarda en una cookie `HttpOnly` y el proxy lo manda en el encabezado `X-Acceso-Area` de cada lectura de esa área. El backend lo valida en cada pedido. No sirve como token de sesión, ni para otra área u otra persona, ni para crear, editar o quitar tareas.
+- Sin desbloqueo vigente, `GET /api/puesto/tareas` y `GET /api/puesto/avance` de un área ajena responden 403 antes de consultar nada, así que no se filtran datos ni conteos. Un código incorrecto también da 403, con el mismo mensaje si el área no existe o no tiene código.
+- Los intentos se limitan por persona y por IP: después de 5 códigos incorrectos, 429 con `Retry-After` durante 10 minutos, aunque el código siguiente sea el correcto. Detrás del proxy de Next, la IP que ve el backend es la del servidor de Next, por eso el límite que corta a cada persona es el de persona.
+
 **Correr todas las pruebas:**
 
 ```bash
@@ -542,7 +552,8 @@ BACKEND_URL=http://<backend-interno>:8080 MODO_DEMO=false npm start
 | `SPRING_PROFILES_ACTIVE` | backend | `postgres` |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | backend | Credenciales de PostgreSQL. |
 | `JWT_SECRET` | backend | **Obligatorio.** Generalo con `openssl rand -base64 48`. |
-| `APP_SEED` | backend | `false` (no cargar datos de demostración). |
+| `APP_SEED` | backend | `false` (no cargar datos de demostración). Sin seed, ningún área tiene código de acceso. |
+| `CODIGO_ACCESO_AREA` | backend | Solo demo (por defecto `123CENTRO`). Sin efecto sin seed. |
 | `BACKEND_URL` | frontend | URL interna del backend. |
 | `MODO_DEMO` | frontend | Sin definir o `false`: oculta el selector de usuarios de prueba y no manda la contraseña de demo al navegador. |
 | `COOKIE_SECURE` | frontend | Por defecto `true` en producción. Se baja a `false` solo para pruebas por http. |
@@ -567,7 +578,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Inicio | `GET /inicio` (todo en un request) · `GET /resumen-semanal` |
 | Avisos | `GET/POST /avisos` · `POST /avisos/{id}/leido` · `GET /avisos/{id}/lecturas` · `GET /avisos/publicados` · `GET /avisos/por-vencer` · `POST /avisos/{id}/renovar` |
 | Agenda | `GET/POST /agenda` · `GET /agenda/{id}/ics` |
-| Mi puesto | `GET /mi-puesto` · `POST/DELETE /mi-puesto/tareas/{id}/completar` · `GET /puesto/avance` · `GET/POST/PUT/DELETE /puesto/tareas` |
+| Mi puesto | `GET /mi-puesto` · `POST/DELETE /mi-puesto/tareas/{id}/completar` · `GET /puesto/avance` · `GET/POST/PUT/DELETE /puesto/tareas` · `POST /puesto/acceso-area` (código de acceso de la demo; las lecturas de un área ajena llevan `X-Acceso-Area`) |
 | Pedidos | `GET /pedidos/recibidos`, `/enviados`, `/todos` · `POST /pedidos` · `PATCH /pedidos/{id}/estado` · `POST /pedidos/{id}/comentarios` |
 | Buzón | `POST /buzon` · `GET /buzon/mios` · `GET /buzon/seguimiento/{codigo}` · `GET /buzon/gestion` · `POST /buzon/{id}/responder` |
 | Directorio | `GET /directorio?q=` · `GET /sectores` · `GET /a-quien-acudir` |
@@ -576,7 +587,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Notificaciones | `GET /notificaciones` · `GET /notificaciones/contador` · `POST /notificaciones/{id}/leida` · `POST /notificaciones/leer-todas` |
 | Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/sectores/{id}/referente` |
 
-Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) trae además `Retry-After`, con los segundos que faltan para poder volver a preguntar.
+Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) y el del código de acceso por área traen además `Retry-After`, con los segundos que faltan para poder volver a probar.
 
 ## Estructura del repositorio
 

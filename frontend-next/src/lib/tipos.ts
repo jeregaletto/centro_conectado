@@ -91,6 +91,13 @@ export interface Contacto {
 export type TipoArea = "ASISTENCIAL" | "CONDUCCION" | "APOYO";
 
 /** SectorDto: un área del Centro. */
+/** Área ajena desbloqueada con el código de acceso (solo lectura). El token queda en una cookie HttpOnly. */
+export interface AreaDesbloqueada {
+  sectorId: number;
+  sectorNombre: string;
+  expiraEn: string;
+}
+
 export interface Sector {
   id: number;
   codigo: string;

@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { MENSAJES } from "@/lib/api/errores";
 import { mismoOrigen } from "@/lib/api/origen";
 import { BACKEND_URL } from "@/lib/api/servidor";
-import { COOKIE_TOKEN } from "@/lib/sesion";
+import { COOKIE_TOKEN, cookieAccesoArea } from "@/lib/sesion";
 
 /**
  * Proxy del navegador al backend: /api/proxy/pedidos/3 → BACKEND_URL/api/pedidos/3
@@ -30,6 +30,22 @@ const IDIOMAS_VALIDOS = /^[A-Za-z0-9,;=.* -]{1,200}$/;
  * biblioteca de a poco. Responde 404 como una ruta inexistente, con o sin sesión, y no llega al backend.
  */
 const RUTAS_SOLO_SERVIDOR = ["biblioteca/asistente/fragmentos"];
+
+/**
+ * Lecturas de tareas y avance de un área. Si la persona desbloqueó esa área (cookie HttpOnly cc_area_<id>), el
+ * token va en X-Acceso-Area. Solo GET y solo el área del parámetro sectorId: el backend lo valida igual.
+ */
+const RUTAS_CON_ACCESO_AREA = ["puesto/tareas", "puesto/avance"];
+const ID_VALIDO = /^[1-9][0-9]{0,17}$/;
+const TOKEN_VALIDO = /^[A-Za-z0-9_.-]{1,2000}$/;
+
+function accesoArea(request: NextRequest, metodo: string, path: string[]): string | null {
+  if (metodo !== "GET" || !RUTAS_CON_ACCESO_AREA.includes(path.join("/").toLowerCase())) return null;
+  const sectorId = request.nextUrl.searchParams.get("sectorId");
+  if (!sectorId || !ID_VALIDO.test(sectorId)) return null;
+  const token = request.cookies.get(cookieAccesoArea(sectorId))?.value;
+  return token && TOKEN_VALIDO.test(token) ? token : null;
+}
 
 function soloServidor(path: string[]): boolean {
   const ruta = path.join("/").toLowerCase();
@@ -61,6 +77,8 @@ async function reenviar(request: NextRequest, ctx: RouteContext<"/api/proxy/[...
   };
   const tipo = request.headers.get("content-type");
   if (tipo) headers["Content-Type"] = tipo;
+  const desbloqueo = accesoArea(request, metodo, path);
+  if (desbloqueo) headers["X-Acceso-Area"] = desbloqueo;
   const idiomas = request.headers.get("accept-language");
   if (idiomas && IDIOMAS_VALIDOS.test(idiomas)) headers["Accept-Language"] = idiomas;
 

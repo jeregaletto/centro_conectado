@@ -15,6 +15,38 @@ test.describe("referente.neuro", () => {
     await page.close();
   });
 
+  test("ve las tareas de otra área en solo lectura con el código de acceso de la demo", async ({ page }) => {
+    await ingresar(page, "referente.neuro");
+    const sectores = (await (await page.request.get("/api/proxy/sectores")).json()) as { id: number; nombre: string }[];
+    const trauma = sectores.find((s) => s.nombre === "Traumatología");
+    expect(trauma).toBeDefined();
+    const tareasTrauma = `/api/proxy/puesto/tareas?sectorId=${trauma?.id ?? 0}`;
+
+    // Sin código, el backend no devuelve nada del área ajena, aunque se le pida directo.
+    expect((await page.request.get(tareasTrauma)).status()).toBe(403);
+
+    await page.goto("/gestion?seccion=tareas");
+    await page.getByLabel("Sector", { exact: true }).selectOption({ label: "Traumatología" });
+    const dialogo = page.getByRole("dialog", { name: "Ver Traumatología" });
+    await expect(dialogo).toBeVisible();
+
+    await dialogo.getByLabel("Código de acceso").fill("no-es-el-codigo");
+    await dialogo.getByRole("button", { name: "Ver el área" }).click();
+    await expect(dialogo.getByText("El código de acceso no es válido. Pedíselo a tu referente.")).toBeVisible();
+    await expect(page.getByText("Estás viendo Traumatología en solo lectura.")).toHaveCount(0);
+
+    await dialogo.getByLabel("Código de acceso").fill("123CENTRO");
+    await dialogo.getByRole("button", { name: "Ver el área" }).click();
+    await expect(dialogo).toBeHidden();
+    await expect(page.getByText("Estás viendo Traumatología en solo lectura.")).toBeVisible();
+    await expect(page.getByText("Agregar tarea")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Quitar" })).toHaveCount(0);
+    await capturar(page, "referente-area-ajena");
+
+    // El desbloqueo vive en una cookie HttpOnly que el proxy manda al backend: ahora sí responde.
+    expect((await page.request.get(tareasTrauma)).status()).toBe(200);
+  });
+
   test("publica para su área y no puede publicar para Traumatología", async ({ page }) => {
     await ingresar(page, "referente.neuro");
     await page.goto("/publicar");
