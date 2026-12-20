@@ -18,13 +18,21 @@ export class ApiError extends Error {
   readonly status: number;
   readonly mensaje: string;
   readonly campos: Record<string, string> | null;
+  /** Segundos del encabezado Retry-After (429), si vino uno válido. */
+  readonly reintentarEnSegundos: number | null;
 
-  constructor(status: number, mensaje: string, campos?: Record<string, string> | null) {
+  constructor(
+    status: number,
+    mensaje: string,
+    campos?: Record<string, string> | null,
+    reintentarEnSegundos: number | null = null,
+  ) {
     super(mensaje);
     this.name = "ApiError";
     this.status = status;
     this.mensaje = mensaje;
     this.campos = campos && Object.keys(campos).length > 0 ? campos : null;
+    this.reintentarEnSegundos = reintentarEnSegundos;
   }
 }
 
@@ -44,11 +52,18 @@ export function esErrorResponse(x: unknown): x is Pick<ErrorResponse, "status" |
 }
 
 /** Arma un ApiError a partir del cuerpo de una respuesta con error (JSON o no). */
-export function apiErrorDesde(statusHttp: number, cuerpo: unknown): ApiError {
+export function apiErrorDesde(statusHttp: number, cuerpo: unknown, reintentarEnSegundos: number | null = null): ApiError {
   if (esErrorResponse(cuerpo)) {
-    return new ApiError(cuerpo.status, cuerpo.mensaje, cuerpo.campos ?? null);
+    return new ApiError(cuerpo.status, cuerpo.mensaje, cuerpo.campos ?? null, reintentarEnSegundos);
   }
-  return new ApiError(statusHttp, `Error ${statusHttp}`);
+  return new ApiError(statusHttp, `Error ${statusHttp}`, null, reintentarEnSegundos);
+}
+
+/** Retry-After en segundos enteros positivos (el backend nunca manda la forma con fecha). Si no, null. */
+export function segundosRetryAfter(valor: string | null): number | null {
+  if (!valor || !/^\d{1,6}$/.test(valor.trim())) return null;
+  const segundos = Number(valor.trim());
+  return segundos > 0 ? segundos : null;
 }
 
 /**

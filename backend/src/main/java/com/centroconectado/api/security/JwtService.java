@@ -1,6 +1,7 @@
 package com.centroconectado.api.security;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -26,6 +27,11 @@ public class JwtService {
     private static final String CLAIM_USUARIO = "usr";
     private static final String CLAIM_ROL = "rol";
     private static final String CLAIM_SECTOR = "sec";
+    /** Solo en tokens que no son de sesión. Un token con este claim nunca autentica un request. */
+    private static final String CLAIM_TIPO = "tipo";
+    private static final String CLAIM_ALCANCE = "alc";
+    private static final String TIPO_DESBLOQUEO_AREA = "desbloqueo-area";
+    private static final String ALCANCE_LECTURA = "lectura";
 
     private final SecretKey key;
     private final int expiracionHoras;
@@ -83,6 +89,9 @@ public class JwtService {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+        if (claims.get(CLAIM_TIPO) != null) {
+            throw new JwtException("No es un token de sesión");
+        }
         Object sector = claims.get(CLAIM_SECTOR);
         if (!(sector instanceof Number sectorId)) {
             throw new JwtException("Token sin sector");
@@ -100,6 +109,52 @@ public class JwtService {
             throw new JwtException("Token sin fecha de emisión");
         }
         return new TokenValidado(principal, claims.getId(), emitido.toInstant(), claims.getExpiration().toInstant());
+    }
+
+    /**
+     * Token corto para ver un área ajena en solo lectura: firmado con la misma clave, atado a la persona y al área,
+     * y con un claim de tipo que lo separa de los de sesión (no sirve para autenticar, y uno de sesión no sirve
+     * como desbloqueo).
+     */
+    public TokenEmitido emitirDesbloqueoArea(Long usuarioId, Long sectorId, Duration duracion) {
+        Instant ahora = clock.instant();
+        Instant expira = ahora.plus(duracion);
+        String token = Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(String.valueOf(usuarioId))
+                .claim(CLAIM_TIPO, TIPO_DESBLOQUEO_AREA)
+                .claim(CLAIM_ALCANCE, ALCANCE_LECTURA)
+                .claim(CLAIM_SECTOR, sectorId)
+                .issuedAt(Date.from(ahora))
+                .expiration(Date.from(expira))
+                .signWith(key)
+                .compact();
+        return new TokenEmitido(token, expira);
+    }
+
+    /**
+     * @throws JwtException si el token es inválido, está vencido, fue alterado o no es un desbloqueo de área de
+     *                      solo lectura.
+     */
+    public DesbloqueoArea validarDesbloqueoArea(String token) {
+        Claims claims = Jwts.parser()
+                .verifyWith(key)
+                .clock(() -> Date.from(clock.instant()))
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        if (!TIPO_DESBLOQUEO_AREA.equals(claims.get(CLAIM_TIPO, String.class))
+                || !ALCANCE_LECTURA.equals(claims.get(CLAIM_ALCANCE, String.class))) {
+            throw new JwtException("No es un desbloqueo de área");
+        }
+        if (!(claims.get(CLAIM_SECTOR) instanceof Number sectorId) || claims.getSubject() == null
+                || claims.getExpiration() == null) {
+            throw new JwtException("Desbloqueo incompleto");
+        }
+        return new DesbloqueoArea(Long.valueOf(claims.getSubject()), sectorId.longValue());
+    }
+
+    public record DesbloqueoArea(Long usuarioId, Long sectorId) {
     }
 
     public record TokenEmitido(String token, Instant expiraEn) {

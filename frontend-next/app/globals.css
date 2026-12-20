@@ -86,3 +86,13 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* Diálogos modales (showModal): el scroll no pasa a la página de atrás. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(18 48 42 / 0.55);
+}

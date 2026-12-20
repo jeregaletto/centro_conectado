@@ -166,3 +166,51 @@ describe("proxy /api/proxy/*", () => {
     expect(falso).not.toHaveBeenCalled();
   });
 });
+
+describe("proxy: desbloqueo de un área ajena (X-Acceso-Area)", () => {
+  const conDesbloqueo = (ruta: string, cookies = "cc_area_7=token.de.desbloqueo") =>
+    new NextRequest(`http://localhost:3000/api/proxy/${ruta}`, {
+      headers: { cookie: `cc_token=token-de-prueba; ${cookies}` },
+    });
+
+  it("manda el desbloqueo del área pedida en tareas y avance", async () => {
+    const falso = fetchQueResponde(() => Response.json([]));
+
+    await GET(conDesbloqueo("puesto/tareas?sectorId=7"), contexto("puesto/tareas"));
+    await GET(conDesbloqueo("puesto/avance?sectorId=7"), contexto("puesto/avance"));
+
+    for (const [, init] of falso.mock.calls) {
+      expect(init?.headers).toMatchObject({ "X-Acceso-Area": "token.de.desbloqueo" });
+    }
+  });
+
+  it("no lo manda para otra área, otra ruta, sin sectorId ni con un valor raro", async () => {
+    const falso = fetchQueResponde(() => Response.json([]));
+
+    await GET(conDesbloqueo("puesto/tareas?sectorId=8"), contexto("puesto/tareas"));
+    await GET(conDesbloqueo("puesto/tareas"), contexto("puesto/tareas"));
+    await GET(conDesbloqueo("puesto/tareas?sectorId=07"), contexto("puesto/tareas"));
+    await GET(conDesbloqueo("biblioteca?sectorId=7"), contexto("biblioteca"));
+    await GET(conDesbloqueo("puesto/tareas?sectorId=7", "cc_area_7=no%20vale"), contexto("puesto/tareas"));
+
+    expect(falso).toHaveBeenCalledTimes(5);
+    for (const [, init] of falso.mock.calls) {
+      expect(init?.headers).not.toHaveProperty("X-Acceso-Area");
+    }
+  });
+
+  it("no lo manda en una escritura", async () => {
+    const falso = fetchQueResponde(() => Response.json({}));
+
+    await POST(
+      new NextRequest("http://localhost:3000/api/proxy/puesto/tareas?sectorId=7", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: "cc_token=token-de-prueba; cc_area_7=token.de.desbloqueo" },
+        body: "{}",
+      }),
+      contexto("puesto/tareas"),
+    );
+
+    expect(falso.mock.calls[0][1]?.headers).not.toHaveProperty("X-Acceso-Area");
+  });
+});

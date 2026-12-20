@@ -1,7 +1,7 @@
 import type { Permiso, Rol } from "@/lib/tipos";
 
-/** Mismos usuarios que carga el DataSeeder del backend (perfil dev). Solo para el modo demo. */
-export const USUARIOS_DEMO: readonly {
+/** Un usuario de prueba del selector del login. Sin contraseña: esa la manda el servidor, y solo en modo demo. */
+export interface UsuarioDemo {
   usuario: string;
   rol: Rol;
   etiqueta: string;
@@ -9,11 +9,15 @@ export const USUARIOS_DEMO: readonly {
   apellido: string;
   puesto: string;
   sector: string;
-}[] = [
+}
+
+/** Mismos usuarios que carga el DataSeeder del backend. Personas ficticias. Solo para el modo demo. */
+export const USUARIOS_DEMO: readonly UsuarioDemo[] = [
   { usuario: "direccion", rol: "DIRECCION", etiqueta: "Dirección", nombre: "Laura", apellido: "Méndez", puesto: "Directora", sector: "Dirección General" },
   { usuario: "comunicacion", rol: "COMUNICACION", etiqueta: "Calidad y comunicación", nombre: "Pablo", apellido: "Ríos", puesto: "Encargado de calidad y comunicación", sector: "Gestión de calidad y comunicación" },
   { usuario: "referente.neuro", rol: "REFERENTE", etiqueta: "Referente de sector", nombre: "Marta", apellido: "Gómez", puesto: "Coordinadora de Neurorehabilitación Adultos", sector: "Neurorehabilitación · Adultos" },
   { usuario: "terapista", rol: "PROFESIONAL", etiqueta: "Profesional", nombre: "Diego", apellido: "Sosa", puesto: "Terapista ocupacional", sector: "Neurorehabilitación · Adultos" },
+  { usuario: "kinesio", rol: "PROFESIONAL", etiqueta: "Profesional", nombre: "Ana", apellido: "Torres", puesto: "Kinesióloga", sector: "Traumatología" },
   { usuario: "administracion", rol: "ADMINISTRATIVO", etiqueta: "Administrativo", nombre: "Carla", apellido: "Núñez", puesto: "Administrativa", sector: "Administración y recepción" },
   { usuario: "maestranza", rol: "MAESTRANZA", etiqueta: "Maestranza", nombre: "Rosa", apellido: "Benítez", puesto: "Auxiliar de limpieza", sector: "Mantenimiento y maestranza" },
 ];

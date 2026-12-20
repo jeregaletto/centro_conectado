@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +28,11 @@ import jakarta.validation.Valid;
 public class MiPuestoController {
 
     private static final String GESTIONA = "hasAnyAuthority('GESTIONAR_TAREAS_GENERAL','GESTIONAR_TAREAS_SECTOR')";
+    /**
+     * Lecturas de tareas y avance de un área: cualquier persona autenticada llega al servicio, que decide por área
+     * (la propia con permiso de gestión, todas para Dirección y Calidad, una ajena solo con desbloqueo vigente).
+     */
+    private static final String LEE_AREA = "isAuthenticated()";
 
     private final MiPuestoService service;
 
@@ -50,10 +56,11 @@ public class MiPuestoController {
     }
 
     @GetMapping("/api/puesto/tareas")
-    @PreAuthorize(GESTIONA)
+    @PreAuthorize(LEE_AREA)
     public List<TareaPuestoDto> listarTareas(@RequestParam(required = false) Long sectorId,
+                                             @RequestHeader(name = AccesoAreaController.ENCABEZADO, required = false) String desbloqueo,
                                              @AuthenticationPrincipal UsuarioAutenticado u) {
-        return service.listarTareas(sectorId, u);
+        return service.listarTareas(sectorId, u, desbloqueo);
     }
 
     @PostMapping("/api/puesto/tareas")
@@ -79,9 +86,10 @@ public class MiPuestoController {
     }
 
     @GetMapping("/api/puesto/avance")
-    @PreAuthorize(GESTIONA)
+    @PreAuthorize(LEE_AREA)
     public List<AvanceUsuarioDto> avanceSector(@RequestParam(required = false) Long sectorId,
+                                               @RequestHeader(name = AccesoAreaController.ENCABEZADO, required = false) String desbloqueo,
                                                @AuthenticationPrincipal UsuarioAutenticado u) {
-        return service.avanceSector(sectorId, u);
+        return service.avanceSector(sectorId, u, desbloqueo);
     }
 }

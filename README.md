@@ -180,21 +180,23 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**577 pruebas automáticas.** **567 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **10 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**633 pruebas automáticas.** **621 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **12 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
-| Backend | JUnit 5 + MockMvc | 119 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
+| Backend | JUnit 5 + MockMvc | 142 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 112 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos y el reenvío de Retry-After), schemas Zod y el chat del asistente. |
+| Lógica del frontend | Vitest | 143 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
-| Navegador real | Playwright (Chromium) | 10 | No, a mano | Ver el detalle abajo. |
+| Navegador real | Playwright (Chromium) | 12 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
 - **Dirección** recorre todas las pantallas sin errores en la consola, publica un aviso y lo ve en Inicio. Después **maestranza** lo marca como leído y su campanita baja, en pantalla y en el servidor.
 - **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más. Tilda y destilda una tarea, y si intenta publicar es rechazada.
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
+- **Referente de Neurorehabilitación** elige Traumatología en Gestión → Tareas: el backend le niega las tareas hasta que ingresa el código de acceso, con un código incorrecto ve el error, y con `123CENTRO` ve el área en solo lectura.
+- **Terapista** (profesional) elige "Ver otra área" en Mi puesto: el área queda bloqueada y se abre el cuadro del código con el foco en el campo. Esc lo cierra y "Ingresar código" lo reabre. Con un código incorrecto y Enter ve el error; con `123CENTRO` ve las tareas y el avance en solo lectura, con el vencimiento, y vuelve a su área.
 - **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
@@ -212,10 +214,10 @@ mvn spring-boot:run                      # http://localhost:8080 · Swagger: /sw
 # 2. Frontend
 cd frontend-next
 npm install
-npm run dev                              # http://localhost:3000
+MODO_DEMO=true npm run dev               # http://localhost:3000 · en PowerShell: $env:MODO_DEMO="true"; npm run dev
 ```
 
-En desarrollo, la pantalla de ingreso muestra "Probar con un rol" para entrar con un clic. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
+Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios de prueba**: una tarjeta por persona, con nombre, rol, puesto y área, y una marca de "Modo demo". Al elegir una tarjeta se completan el usuario y la contraseña de demostración y se entra con un clic. Sin `MODO_DEMO=true` (sin definir o con cualquier otro valor, también en desarrollo) el selector no aparece y la contraseña de demo no llega al navegador: solo la conoce el servidor de Next, que la pasa a la página de login cuando el modo demo está prendido. `INICIAR-DEMO.cmd` lo prende si no está definido. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
 
 | Usuario | Rol | Área |
 |---|---|---|
@@ -226,6 +228,18 @@ En desarrollo, la pantalla de ingreso muestra "Probar con un rol" para entrar co
 | `administracion` | Administrativo | Administración y recepción |
 | `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Mantenimiento y maestranza |
 | `ingresante` | Profesional (primer ingreso: confirma su área) | Neurorehabilitación · Pediátrica |
+
+### Código de acceso a otras áreas (solo demo)
+
+Cada persona ve las tareas y el avance de su propia área. Para ver los de **otra área**, en solo lectura y sin cambiarse de área, se elige el área en **Mi puesto → Ver otra área** (cualquier persona, salvo la vista simple de maestranza) o en **Gestión → Tareas** (referentes), y aparece un cuadro que pide el **código de acceso**. En la demo es **`123CENTRO`**. Dirección y Calidad ven todas las áreas sin código.
+
+"Ver otra área" no es "Cambiar de área": no cambia el área de la persona. Mientras no se desbloquea, la pantalla no muestra nada del área, solo el aviso "Esta área requiere código de acceso". Desbloqueada, muestra "Viendo [Área] (solo lectura) · vence en N min" y "Volver a mi área", sin botones para agregar ni quitar. Si el desbloqueo vence o el backend responde 403, vuelve a pedir el código. Con `MODO_DEMO=true`, el aviso dice que es una demo y cuál es el código (lo toma de `CODIGO_ACCESO_AREA`, o `123CENTRO` si no está definida): es solo una pista, el código lo valida el backend.
+
+- **`123CENTRO` es solo de demo.** En producción se reemplaza por una autorización real por rol y área (por ejemplo, un permiso de lectura que asigna Gestión). Sin seed (`APP_SEED=false`, como en producción) ningún área tiene código y ninguna se puede desbloquear.
+- El código se configura en el backend con `app.demo.codigo-acceso-area` (variable `CODIGO_ACCESO_AREA`). Nunca está en el frontend ni en una migración: la columna `sectores.codigo_acceso_hash` (V5) guarda solo el hash BCrypt, y la completa el `DataSeeder` al arrancar, solo con `app.seed=true`.
+- La validación es del backend, en el servicio (`AccesoAreaService`). Con el código correcto, `POST /api/puesto/acceso-area` devuelve un token firmado, atado a la persona y al área, de solo lectura, que vence a los 30 minutos (`app.demo.desbloqueo-minutos`). El frontend lo guarda en una cookie `HttpOnly` y el proxy lo manda en el encabezado `X-Acceso-Area` de cada lectura de esa área. El backend lo valida en cada pedido. No sirve como token de sesión, ni para otra área u otra persona, ni para crear, editar o quitar tareas.
+- Sin desbloqueo vigente, `GET /api/puesto/tareas` y `GET /api/puesto/avance` de un área ajena responden 403 antes de consultar nada, así que no se filtran datos ni conteos. Un código incorrecto también da 403, con el mismo mensaje si el área no existe o no tiene código.
+- Los intentos se limitan por persona y por IP: después de 5 códigos incorrectos, 429 con `Retry-After` durante 10 minutos, aunque el código siguiente sea el correcto. Detrás del proxy de Next, la IP que ve el backend es la del servidor de Next, por eso el límite que corta a cada persona es el de persona.
 
 **Correr todas las pruebas:**
 
@@ -542,9 +556,10 @@ BACKEND_URL=http://<backend-interno>:8080 MODO_DEMO=false npm start
 | `SPRING_PROFILES_ACTIVE` | backend | `postgres` |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | backend | Credenciales de PostgreSQL. |
 | `JWT_SECRET` | backend | **Obligatorio.** Generalo con `openssl rand -base64 48`. |
-| `APP_SEED` | backend | `false` (no cargar datos de demostración). |
+| `APP_SEED` | backend | `false` (no cargar datos de demostración). Sin seed, ningún área tiene código de acceso. |
+| `CODIGO_ACCESO_AREA` | backend | Solo demo (por defecto `123CENTRO`). Sin efecto sin seed. |
 | `BACKEND_URL` | frontend | URL interna del backend. |
-| `MODO_DEMO` | frontend | `false` (oculta el acceso rápido por rol). |
+| `MODO_DEMO` | frontend | Sin definir o `false`: oculta el selector de usuarios de prueba y no manda la contraseña de demo al navegador. |
 | `COOKIE_SECURE` | frontend | Por defecto `true` en producción. Se baja a `false` solo para pruebas por http. |
 
 ### Lista de verificación antes de salir a producción
@@ -567,7 +582,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Inicio | `GET /inicio` (todo en un request) · `GET /resumen-semanal` |
 | Avisos | `GET/POST /avisos` · `POST /avisos/{id}/leido` · `GET /avisos/{id}/lecturas` · `GET /avisos/publicados` · `GET /avisos/por-vencer` · `POST /avisos/{id}/renovar` |
 | Agenda | `GET/POST /agenda` · `GET /agenda/{id}/ics` |
-| Mi puesto | `GET /mi-puesto` · `POST/DELETE /mi-puesto/tareas/{id}/completar` · `GET /puesto/avance` · `GET/POST/PUT/DELETE /puesto/tareas` |
+| Mi puesto | `GET /mi-puesto` · `POST/DELETE /mi-puesto/tareas/{id}/completar` · `GET /puesto/avance` · `GET/POST/PUT/DELETE /puesto/tareas` · `POST /puesto/acceso-area` (código de acceso de la demo; las lecturas de un área ajena llevan `X-Acceso-Area`) |
 | Pedidos | `GET /pedidos/recibidos`, `/enviados`, `/todos` · `POST /pedidos` · `PATCH /pedidos/{id}/estado` · `POST /pedidos/{id}/comentarios` |
 | Buzón | `POST /buzon` · `GET /buzon/mios` · `GET /buzon/seguimiento/{codigo}` · `GET /buzon/gestion` · `POST /buzon/{id}/responder` |
 | Directorio | `GET /directorio?q=` · `GET /sectores` · `GET /a-quien-acudir` |
@@ -576,7 +591,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Notificaciones | `GET /notificaciones` · `GET /notificaciones/contador` · `POST /notificaciones/{id}/leida` · `POST /notificaciones/leer-todas` |
 | Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/sectores/{id}/referente` |
 
-Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) trae además `Retry-After`, con los segundos que faltan para poder volver a preguntar.
+Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) y el del código de acceso por área traen además `Retry-After`, con los segundos que faltan para poder volver a probar.
 
 ## Estructura del repositorio
 

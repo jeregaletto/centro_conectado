@@ -2,6 +2,12 @@ import { z } from "zod";
 
 import { M } from "@/features/comun/mensajes";
 
+/** DesbloqueoAreaRequest. Mismos mensajes que el backend. */
+export const accesoAreaSchema = z.object({
+  sectorId: z.number({ error: "Elegí un área" }).int("Elegí un área").positive("Elegí un área"),
+  codigo: z.string().trim().min(1, "Ingresá el código de acceso").max(64, "El código es demasiado largo"),
+});
+
 /** GuardarTareaRequest */
 export const tareaSchema = z.object({
   sectorId: z.number({ error: M.nulo }).int().positive(M.nulo),

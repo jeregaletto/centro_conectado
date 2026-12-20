@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.centroconectado.api.agenda.Evento;
+import com.centroconectado.api.config.DemoProperties;
 import com.centroconectado.api.agenda.EventoRepository;
 import com.centroconectado.api.agenda.TipoEvento;
 import com.centroconectado.api.avisos.Aviso;
@@ -58,6 +60,9 @@ import com.centroconectado.api.usuarios.UsuarioRepository;
 /**
  * Datos de demo. Corre solo si app.seed=true y la base está vacía.
  * Todos los usuarios demo usan la contraseña: Centro2026!
+ *
+ * <p>Aparte, cada vez que arranca (también con la base ya cargada) guarda en cada área el hash BCrypt del código de
+ * acceso de la demo (app.demo.codigo-acceso-area). El código nunca entra por Flyway.
  */
 @Component
 @ConditionalOnProperty(prefix = "app", name = "seed", havingValue = "true")
@@ -79,6 +84,7 @@ public class DataSeeder implements ApplicationRunner {
     private final DocumentoRepository documentoRepository;
     private final AQuienAcudirRepository aQuienAcudirRepository;
     private final PasswordEncoder passwordEncoder;
+    private final DemoProperties demo;
     private final Clock clock;
 
     public DataSeeder(SectorRepository sectorRepository, UsuarioRepository usuarioRepository,
@@ -86,7 +92,7 @@ public class DataSeeder implements ApplicationRunner {
                       TareaPuestoRepository tareaRepository, PedidoRepository pedidoRepository,
                       PedidoMovimientoRepository movimientoRepository, MensajeBuzonRepository buzonRepository,
                       DocumentoRepository documentoRepository, AQuienAcudirRepository aQuienAcudirRepository,
-                      PasswordEncoder passwordEncoder, Clock clock) {
+                      PasswordEncoder passwordEncoder, DemoProperties demo, Clock clock) {
         this.sectorRepository = sectorRepository;
         this.usuarioRepository = usuarioRepository;
         this.avisoRepository = avisoRepository;
@@ -98,6 +104,7 @@ public class DataSeeder implements ApplicationRunner {
         this.documentoRepository = documentoRepository;
         this.aQuienAcudirRepository = aQuienAcudirRepository;
         this.passwordEncoder = passwordEncoder;
+        this.demo = demo;
         this.clock = clock;
     }
 
@@ -106,6 +113,7 @@ public class DataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (usuarioRepository.count() > 0) {
             log.info("Seed omitido: la base ya tiene usuarios");
+            completarCodigosDeAcceso();
             return;
         }
         LocalDateTime ahora = LocalDateTime.now(clock);
@@ -306,8 +314,34 @@ public class DataSeeder implements ApplicationRunner {
         aQuienAcudirRepository.save(new AQuienAcudir("Turnos de pacientes", "A confirmar con el Centro", adm, admin, 7));
         aQuienAcudirRepository.save(new AQuienAcudir("Problemas con la app o con tu usuario", null, s.get("CALIDAD"), comunicacion, 8));
 
+        completarCodigosDeAcceso();
         log.info("Seed de demo cargado. Usuarios: direccion, comunicacion, referente.neuro, terapista, kinesio, "
                 + "referente.trauma, administracion, referente.mae, maestranza, ingresante · contraseña: {}", PASSWORD_DEMO);
+    }
+
+    /**
+     * Guarda en cada área el hash del código de acceso de la demo. Si el código cambió, lo actualiza; si quedó
+     * vacío, lo borra (ningún área se puede desbloquear). Las áreas comparten el hash: se calcula una sola vez.
+     */
+    private void completarCodigosDeAcceso() {
+        String codigo = demo.codigoAccesoArea();
+        Set<String> vigentes = new HashSet<>();
+        String nuevo = null;
+        for (Sector sector : sectorRepository.findAll()) {
+            String actual = sector.getCodigoAccesoHash();
+            if (!demo.hayCodigoAccesoArea()) {
+                sector.setCodigoAccesoHash(null);
+                continue;
+            }
+            if (actual != null && (vigentes.contains(actual) || passwordEncoder.matches(codigo, actual))) {
+                vigentes.add(actual);
+                continue;
+            }
+            if (nuevo == null) {
+                nuevo = passwordEncoder.encode(codigo);
+            }
+            sector.setCodigoAccesoHash(nuevo);
+        }
     }
 
     private void area(Map<String, Sector> areas, String codigo, String nombre, String grupo, String descripcion,

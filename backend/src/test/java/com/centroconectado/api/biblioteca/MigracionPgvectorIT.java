@@ -13,7 +13,10 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.centroconectado.api.soporte.AsistenteConPgvector;
 
-/** La V3 corre en PostgreSQL real con pgvector, V1 y V2 siguen siendo las mismas y la V4 (áreas) va después. */
+/**
+ * La V3 corre en PostgreSQL real con pgvector, V1 y V2 siguen siendo las mismas y la V4 (áreas) y la V5 (código de
+ * acceso por área) van después.
+ */
 @SpringBootTest(properties = {AsistenteConPgvector.ALMACEN, AsistenteConPgvector.KEY_FICTICIA})
 @ActiveProfiles("test")
 @Import(AsistenteConPgvector.class)
@@ -23,14 +26,15 @@ class MigracionPgvectorIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void flywayAplicoV1V2LaV3DePostgresqlYLaV4() {
+    void flywayAplicoV1V2LaV3DePostgresqlLaV4YLaV5() {
         List<String> scripts = jdbc.queryForList(
                 "SELECT script FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
         assertThat(scripts).containsExactly(
                 "V1__esquema_inicial.sql",
                 "V2__links_notificaciones_y_tokens_revocados.sql",
                 "V3__asistente_biblioteca.sql",
-                "V4__areas_del_centro.sql");
+                "V4__areas_del_centro.sql",
+                "V5__codigo_acceso_area.sql");
     }
 
     @Test

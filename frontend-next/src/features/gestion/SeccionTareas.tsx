@@ -16,17 +16,35 @@ import { esNombreIcono, ICONOS_TAREA } from "@/lib/iconos";
 import { tiene } from "@/lib/permisos";
 import type { Sector } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
+import { ModalCodigoArea } from "./ModalCodigoArea";
 import { tareaSchema } from "./schema";
 
 const CAMPOS = ["titulo", "descripcion", "icono", "frecuencia", "puesto", "orden", "sectorId"] as const;
 
-/** Avance del día por persona y checklist del sector. El referente solo ve el suyo. */
+/**
+ * Avance del día por persona y checklist del sector. Dirección y Calidad ven y editan todos. El referente edita el
+ * suyo y puede ver otro en solo lectura con el código de acceso: el backend emite el desbloqueo (cookie HttpOnly)
+ * y lo valida en cada lectura. Acá solo se recuerda qué áreas ya se desbloquearon, para no volver a pedir el código.
+ */
 export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
   const usuario = useUsuario();
   const general = tiene(usuario, "GESTIONAR_TAREAS_GENERAL");
   const avisar = useAvisos();
   const { ocupadoEn, correr } = useAccion();
-  const [sectorId, setSectorId] = useState<number>(usuario.sector.id);
+  const propia = usuario.sector.id;
+  const [sectorId, setSectorId] = useState<number>(propia);
+  const [desbloqueadas, setDesbloqueadas] = useState<ReadonlySet<number>>(new Set());
+  const [pidiendo, setPidiendo] = useState<Sector | null>(null);
+  const soloLectura = !general && sectorId !== propia;
+  const nombreArea = sectores.find((s) => s.id === sectorId)?.nombre ?? "esta área";
+
+  function elegirArea(id: number) {
+    if (general || id === propia || desbloqueadas.has(id)) {
+      setSectorId(id);
+      return;
+    }
+    setPidiendo(sectores.find((s) => s.id === id) ?? null);
+  }
   const [confirmar, setConfirmar] = useState<number | null>(null);
   const envio = useEnvio(CAMPOS);
 
@@ -48,20 +66,40 @@ export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
 
   return (
     <>
-      {general && (
-        <Campo nombre="tareas-sector" etiqueta="Sector">
-          {(p) => (
-            <select {...p} value={sectorId} onChange={(e) => setSectorId(Number(e.target.value))} className={claseEntrada}>
-              {sectores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nombre}
-                </option>
-              ))}
-            </select>
-          )}
-        </Campo>
+      <Campo
+        nombre="tareas-sector"
+        etiqueta="Sector"
+        ayuda={general ? undefined : "Para ver otra área, en solo lectura, te van a pedir el código de acceso."}
+      >
+        {(p) => (
+          <select {...p} value={sectorId} onChange={(e) => elegirArea(Number(e.target.value))} className={claseEntrada}>
+            {sectores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nombre}
+              </option>
+            ))}
+          </select>
+        )}
+      </Campo>
+      {pidiendo && (
+        <ModalCodigoArea
+          key={pidiendo.id}
+          area={pidiendo}
+          alCerrar={() => setPidiendo(null)}
+          alDesbloquear={(d) => {
+            setDesbloqueadas((previas) => new Set(previas).add(d.sectorId));
+            setSectorId(d.sectorId);
+            setPidiendo(null);
+          }}
+        />
       )}
+      {soloLectura && <Mensaje tipo="info">Estás viendo {nombreArea} en solo lectura.</Mensaje>}
       <Mensaje tipo="error">{error}</Mensaje>
+      {soloLectura && error && (
+        <Boton variante="secundario" onClick={() => setPidiendo(sectores.find((s) => s.id === sectorId) ?? null)}>
+          Ingresar el código de nuevo
+        </Boton>
+      )}
       {cargando || !datos ? (
         !error && <Cargando />
       ) : (
@@ -90,7 +128,7 @@ export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
 
           <Seccion titulo="Checklist del sector" id="t-checklist">
             {datos.tareas.length === 0 ? (
-              <Vacio>El sector no tiene tareas. Agregá la primera abajo.</Vacio>
+              <Vacio>{soloLectura ? "El sector no tiene tareas." : "El sector no tiene tareas. Agregá la primera abajo."}</Vacio>
             ) : (
               <ul>
                 {datos.tareas.map((t) => (
@@ -104,11 +142,13 @@ export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
                       </span>
                     </TituloTarjeta>
                     {t.descripcion && <Meta>{t.descripcion}</Meta>}
-                    <Acciones>
-                      <Boton variante="peligro" tamano="chico" ocupado={ocupadoEn === `quitar-${t.id}`} onClick={() => quitar(t.id)}>
-                        {confirmar === t.id ? "¿Seguro? Tocá de nuevo" : "Quitar"}
-                      </Boton>
-                    </Acciones>
+                    {!soloLectura && (
+                      <Acciones>
+                        <Boton variante="peligro" tamano="chico" ocupado={ocupadoEn === `quitar-${t.id}`} onClick={() => quitar(t.id)}>
+                          {confirmar === t.id ? "¿Seguro? Tocá de nuevo" : "Quitar"}
+                        </Boton>
+                      </Acciones>
+                    )}
                   </Tarjeta>
                 ))}
               </ul>
@@ -117,75 +157,77 @@ export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
         </>
       )}
 
-      <Plegable titulo="Agregar tarea">
-        <form
-          noValidate
-          aria-label="Agregar tarea"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const form = e.currentTarget;
-            const d = new FormData(form);
-            const r = await envio.enviar(
-              tareaSchema,
-              {
-                sectorId,
-                puesto: textoONull(d, "puesto"),
-                titulo: texto(d, "titulo"),
-                descripcion: textoONull(d, "descripcion"),
-                icono: texto(d, "icono"),
-                frecuencia: texto(d, "frecuencia"),
-                orden: Number(texto(d, "orden") || 0),
-              },
-              (v) => api.puesto.crearTarea(v),
-            );
-            if (r) {
-              form.reset();
-              avisar("Tarea agregada");
-              recargar();
-            }
-          }}
-        >
-          <Mensaje tipo="error">{envio.general}</Mensaje>
-          <Campo nombre="titulo" etiqueta="Tarea" error={envio.errores.titulo}>
-            {(p) => <input {...p} maxLength={120} placeholder="Ej: limpiar baños de planta baja" className={claseEntrada} />}
-          </Campo>
-          <Campo nombre="descripcion" etiqueta="Ayuda (opcional)" error={envio.errores.descripcion}>
-            {(p) => <input {...p} maxLength={500} className={claseEntrada} />}
-          </Campo>
-          <div className="grid gap-x-3 sm:grid-cols-2">
-            <Campo nombre="icono" etiqueta="Ícono" error={envio.errores.icono}>
-              {(p) => (
-                <select {...p} className={claseEntrada}>
-                  {Object.entries(ICONOS_TAREA).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              )}
+      {!soloLectura && (
+        <Plegable titulo="Agregar tarea">
+          <form
+            noValidate
+            aria-label="Agregar tarea"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = e.currentTarget;
+              const d = new FormData(form);
+              const r = await envio.enviar(
+                tareaSchema,
+                {
+                  sectorId,
+                  puesto: textoONull(d, "puesto"),
+                  titulo: texto(d, "titulo"),
+                  descripcion: textoONull(d, "descripcion"),
+                  icono: texto(d, "icono"),
+                  frecuencia: texto(d, "frecuencia"),
+                  orden: Number(texto(d, "orden") || 0),
+                },
+                (v) => api.puesto.crearTarea(v),
+              );
+              if (r) {
+                form.reset();
+                avisar("Tarea agregada");
+                recargar();
+              }
+            }}
+          >
+            <Mensaje tipo="error">{envio.general}</Mensaje>
+            <Campo nombre="titulo" etiqueta="Tarea" error={envio.errores.titulo}>
+              {(p) => <input {...p} maxLength={120} placeholder="Ej: limpiar baños de planta baja" className={claseEntrada} />}
             </Campo>
-            <Campo nombre="frecuencia" etiqueta="Frecuencia" error={envio.errores.frecuencia}>
-              {(p) => (
-                <select {...p} className={claseEntrada}>
-                  <option value="DIARIA">Todos los días</option>
-                  <option value="SEMANAL">Una vez por semana</option>
-                </select>
-              )}
+            <Campo nombre="descripcion" etiqueta="Ayuda (opcional)" error={envio.errores.descripcion}>
+              {(p) => <input {...p} maxLength={500} className={claseEntrada} />}
             </Campo>
-          </div>
-          <div className="grid gap-x-3 sm:grid-cols-2">
-            <Campo nombre="puesto" etiqueta="Solo para el puesto (opcional)" error={envio.errores.puesto} ayuda="Vacío = todo el sector.">
-              {(p) => <input {...p} maxLength={80} className={claseEntrada} />}
-            </Campo>
-            <Campo nombre="orden" etiqueta="Orden" error={envio.errores.orden}>
-              {(p) => <input {...p} type="number" min={0} defaultValue={0} className={claseEntrada} />}
-            </Campo>
-          </div>
-          <Boton type="submit" ancho ocupado={envio.ocupado}>
-            Agregar tarea
-          </Boton>
-        </form>
-      </Plegable>
+            <div className="grid gap-x-3 sm:grid-cols-2">
+              <Campo nombre="icono" etiqueta="Ícono" error={envio.errores.icono}>
+                {(p) => (
+                  <select {...p} className={claseEntrada}>
+                    {Object.entries(ICONOS_TAREA).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Campo>
+              <Campo nombre="frecuencia" etiqueta="Frecuencia" error={envio.errores.frecuencia}>
+                {(p) => (
+                  <select {...p} className={claseEntrada}>
+                    <option value="DIARIA">Todos los días</option>
+                    <option value="SEMANAL">Una vez por semana</option>
+                  </select>
+                )}
+              </Campo>
+            </div>
+            <div className="grid gap-x-3 sm:grid-cols-2">
+              <Campo nombre="puesto" etiqueta="Solo para el puesto (opcional)" error={envio.errores.puesto} ayuda="Vacío = todo el sector.">
+                {(p) => <input {...p} maxLength={80} className={claseEntrada} />}
+              </Campo>
+              <Campo nombre="orden" etiqueta="Orden" error={envio.errores.orden}>
+                {(p) => <input {...p} type="number" min={0} defaultValue={0} className={claseEntrada} />}
+              </Campo>
+            </div>
+            <Boton type="submit" ancho ocupado={envio.ocupado}>
+              Agregar tarea
+            </Boton>
+          </form>
+        </Plegable>
+      )}
     </>
   );
 }

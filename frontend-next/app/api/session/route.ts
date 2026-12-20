@@ -5,7 +5,7 @@ import { MENSAJES } from "@/lib/api/errores";
 import { mismoOrigen } from "@/lib/api/origen";
 import { BACKEND_URL } from "@/lib/api/servidor";
 import { loginSchema } from "@/features/login/schema";
-import { COOKIE_RECORDAR, COOKIE_TOKEN } from "@/lib/sesion";
+import { COOKIE_RECORDAR, COOKIE_TOKEN, PREFIJO_COOKIE_ACCESO_AREA } from "@/lib/sesion";
 import type { LoginResponse } from "@/lib/tipos";
 
 /**
@@ -98,6 +98,12 @@ export async function DELETE(request: NextRequest) {
   const salida = new NextResponse(null, { status: 204 });
   salida.cookies.set({ name: COOKIE_TOKEN, value: "", httpOnly: true, path: "/", maxAge: 0 });
   salida.cookies.set({ name: COOKIE_RECORDAR, value: "", httpOnly: true, path: "/", maxAge: 0 });
+  // Los desbloqueos de áreas ajenas están atados a la persona: al salir no tienen por qué quedar.
+  for (const c of request.cookies.getAll()) {
+    if (c.name.startsWith(PREFIJO_COOKIE_ACCESO_AREA)) {
+      salida.cookies.set({ name: c.name, value: "", httpOnly: true, path: "/", maxAge: 0 });
+    }
+  }
   return salida;
 }
 
