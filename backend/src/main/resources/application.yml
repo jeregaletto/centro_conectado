@@ -43,6 +43,13 @@ app:
   login:
     max-intentos: 5
     bloqueo-minutos: 10
+  demo:
+    # SOLO DEMO. Código para ver en solo lectura las tareas y el avance de un área ajena. El DataSeeder guarda su
+    # hash BCrypt en cada área, y solo con app.seed=true: sin seed (producción) ningún área se puede desbloquear.
+    # Vacío, tampoco. En producción esto se reemplaza por una autorización real por rol y área.
+    codigo-acceso-area: ${CODIGO_ACCESO_AREA:123CENTRO}
+    # Cuánto dura el desbloqueo de un área (token firmado, atado a la persona y al área, solo lectura).
+    desbloqueo-minutos: 30
   biblioteca:
     # PDF de los documentos, servidos solo por GET /api/biblioteca/documentos/{id}/pdf (con permisos). Relativa a
     # donde corre el backend (backend/). Fuera del classpath y del frontend: nada los sirve sin pasar por el permiso.

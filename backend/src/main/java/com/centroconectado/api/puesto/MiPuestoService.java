@@ -40,16 +40,18 @@ public class MiPuestoService {
     private final UsuarioRepository usuarioRepository;
     private final SectorRepository sectorRepository;
     private final BibliotecaService bibliotecaService;
+    private final AccesoAreaService accesoArea;
     private final Clock clock;
 
     public MiPuestoService(TareaPuestoRepository tareaRepository, TareaRegistroRepository registroRepository,
                            UsuarioRepository usuarioRepository, SectorRepository sectorRepository,
-                           BibliotecaService bibliotecaService, Clock clock) {
+                           BibliotecaService bibliotecaService, AccesoAreaService accesoArea, Clock clock) {
         this.tareaRepository = tareaRepository;
         this.registroRepository = registroRepository;
         this.usuarioRepository = usuarioRepository;
         this.sectorRepository = sectorRepository;
         this.bibliotecaService = bibliotecaService;
+        this.accesoArea = accesoArea;
         this.clock = clock;
     }
 
@@ -110,8 +112,8 @@ public class MiPuestoService {
     // ---------- Gestión (referente / dirección) ----------
 
     @Transactional(readOnly = true)
-    public List<TareaPuestoDto> listarTareas(Long sectorId, UsuarioAutenticado p) {
-        Long objetivo = sectorGestionable(sectorId, p);
+    public List<TareaPuestoDto> listarTareas(Long sectorId, UsuarioAutenticado p, String desbloqueo) {
+        Long objetivo = accesoArea.areaLegible(sectorId, p, desbloqueo);
         return tareaRepository.findBySectorIdAndActivaTrueOrderByFrecuenciaAscOrdenAsc(objetivo).stream()
                 .map(TareaPuestoDto::de).toList();
     }
@@ -145,10 +147,13 @@ public class MiPuestoService {
         t.setActiva(false);
     }
 
-    /** Tablero del referente: cuánto avanzó hoy cada persona de su sector. */
+    /**
+     * Tablero del referente: cuánto avanzó hoy cada persona de su sector. De un área ajena, solo con desbloqueo
+     * (ver {@link AccesoAreaService}).
+     */
     @Transactional(readOnly = true)
-    public List<AvanceUsuarioDto> avanceSector(Long sectorId, UsuarioAutenticado p) {
-        Long objetivo = sectorGestionable(sectorId, p);
+    public List<AvanceUsuarioDto> avanceSector(Long sectorId, UsuarioAutenticado p, String desbloqueo) {
+        Long objetivo = accesoArea.areaLegible(sectorId, p, desbloqueo);
         LocalDate hoy = LocalDate.now(clock);
         List<TareaPuesto> tareasSector = tareaRepository.findBySectorIdAndActivaTrueOrderByFrecuenciaAscOrdenAsc(objetivo);
         Map<String, TareaRegistro> registros = registrosPorUsuario(

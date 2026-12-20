@@ -45,6 +45,13 @@ public class Sector {
     @Column(nullable = false)
     private boolean seleccionable = true;
 
+    /**
+     * Hash BCrypt del código para ver el área en solo lectura sin pertenecer a ella (modo demo). Null: el área no
+     * se puede desbloquear. Lo completa el DataSeeder; nunca se devuelve en un DTO.
+     */
+    @Column(name = "codigo_acceso_hash", length = 100)
+    private String codigoAccesoHash;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "referente_id")
     private Usuario referente;
@@ -82,6 +89,8 @@ public class Sector {
     public void setOrden(int orden) { this.orden = orden; }
     public boolean isSeleccionable() { return seleccionable; }
     public void setSeleccionable(boolean seleccionable) { this.seleccionable = seleccionable; }
+    public String getCodigoAccesoHash() { return codigoAccesoHash; }
+    public void setCodigoAccesoHash(String codigoAccesoHash) { this.codigoAccesoHash = codigoAccesoHash; }
     public Usuario getReferente() { return referente; }
     public void setReferente(Usuario referente) { this.referente = referente; }
 }
