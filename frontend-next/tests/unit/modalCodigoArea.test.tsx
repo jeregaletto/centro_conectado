@@ -52,10 +52,22 @@ describe("ModalCodigoArea", () => {
     expect(dialogo.textContent).toContain("solo lectura");
   });
 
-  it("sin código no llama al servidor y pide el código", () => {
+  it("el foco va al campo del código y Enter (enviar el formulario) lo manda", async () => {
+    falsos.desbloquearArea.mockResolvedValue({ sectorId: AREA.id, sectorNombre: AREA.nombre, expiraEn: "2026-12-20T14:00:00Z" });
+    abrir();
+    const campo = screen.getByLabelText("Código de acceso");
+    expect(document.activeElement).toBe(campo);
+
+    fireEvent.change(campo, { target: { value: "CODIGO" } });
+    fireEvent.submit(campo.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(falsos.desbloquearArea).toHaveBeenCalledWith(AREA.id, "CODIGO"));
+  });
+
+  it("sin código no llama al servidor y pide el código, también por aria-live", () => {
     const { alDesbloquear } = abrir();
     ingresar("   ");
-    expect(screen.getByText("Ingresá el código de acceso")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("Ingresá el código de acceso");
+    expect(screen.getByRole("alert").getAttribute("aria-live")).toBe("assertive");
     expect(falsos.desbloquearArea).not.toHaveBeenCalled();
     expect(alDesbloquear).not.toHaveBeenCalled();
   });
@@ -77,19 +89,34 @@ describe("ModalCodigoArea", () => {
 
     ingresar("otro");
 
-    expect(await screen.findByText(INVALIDO)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(INVALIDO));
     expect(screen.getByLabelText("Código de acceso").getAttribute("aria-invalid")).toBe("true");
     expect(alDesbloquear).not.toHaveBeenCalled();
   });
 
-  it("después de muchos intentos muestra el 429 del servidor", async () => {
+  it("después de muchos intentos dice a qué hora se puede volver a probar (Retry-After)", async () => {
+    falsos.desbloquearArea.mockRejectedValue(new ApiError(429, "Probaste demasiados códigos.", null, 600));
+    const antes = Date.now();
+    abrir();
+
+    ingresar("otro");
+
+    const hora = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/^Probaste demasiados códigos\. Podés volver a probar a las \d{2}:\d{2} \(en 10 min\)\.$/));
+    const texto = screen.getByRole("alert").textContent ?? "";
+    // La hora es la de ahora más los 600 s del Retry-After (con un minuto de margen por el tiempo del test).
+    const posibles = [hora.format(new Date(antes + 600_000)), hora.format(new Date(antes + 660_000))];
+    expect(posibles.some((h) => texto.includes(h))).toBe(true);
+  });
+
+  it("un 429 sin Retry-After muestra el mensaje del servidor", async () => {
     const mensaje = "Probaste demasiados códigos. Esperá 10 minutos y volvé a intentar.";
     falsos.desbloquearArea.mockRejectedValue(new ApiError(429, mensaje));
     abrir();
 
     ingresar("otro");
 
-    expect(await screen.findByText(mensaje)).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(mensaje));
   });
 
   it("Cancelar cierra el diálogo y avisa", () => {

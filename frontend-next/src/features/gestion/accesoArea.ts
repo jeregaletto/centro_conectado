@@ -12,11 +12,19 @@ export function desbloquearArea(sectorId: number, codigo: string): Promise<AreaD
   });
 }
 
+const HORA = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
 /**
- * Mensaje para el cuadro del código. El 403 (código inválido) y el 429 (demasiados intentos) traen un mensaje
- * propio del backend que sirve tal cual; el resto, el mensaje común.
+ * Mensaje para el cuadro del código. El 403 (código inválido) trae un mensaje propio del backend que sirve tal
+ * cual. El 429 (demasiados intentos) dice a qué hora se puede volver a probar, con el Retry-After. El resto, el
+ * mensaje común.
  */
-export function mensajeCodigo(e: unknown): string {
+export function mensajeCodigo(e: unknown, ahora: number = Date.now()): string {
+  if (esApiError(e) && e.status === 429 && e.reintentarEnSegundos) {
+    const hora = HORA.format(new Date(ahora + e.reintentarEnSegundos * 1000));
+    const minutos = Math.ceil(e.reintentarEnSegundos / 60);
+    return `Probaste demasiados códigos. Podés volver a probar a las ${hora} (en ${minutos} min).`;
+  }
   if (esApiError(e) && (e.status === 400 || e.status === 403 || e.status === 429)) {
     return e.campos?.codigo ?? e.mensaje;
   }

@@ -180,15 +180,15 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**620 pruebas automáticas.** **609 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **11 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**633 pruebas automáticas.** **621 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **12 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 142 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 131 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba y el cuadro del código de acceso. |
+| Lógica del frontend | Vitest | 143 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
-| Navegador real | Playwright (Chromium) | 11 | No, a mano | Ver el detalle abajo. |
+| Navegador real | Playwright (Chromium) | 12 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
@@ -196,6 +196,7 @@ Los escenarios de Playwright:
 - **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más. Tilda y destilda una tarea, y si intenta publicar es rechazada.
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
 - **Referente de Neurorehabilitación** elige Traumatología en Gestión → Tareas: el backend le niega las tareas hasta que ingresa el código de acceso, con un código incorrecto ve el error, y con `123CENTRO` ve el área en solo lectura.
+- **Terapista** (profesional) elige "Ver otra área" en Mi puesto: el área queda bloqueada y se abre el cuadro del código con el foco en el campo. Esc lo cierra y "Ingresar código" lo reabre. Con un código incorrecto y Enter ve el error; con `123CENTRO` ve las tareas y el avance en solo lectura, con el vencimiento, y vuelve a su área.
 - **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
@@ -230,7 +231,9 @@ Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios d
 
 ### Código de acceso a otras áreas (solo demo)
 
-Cada persona ve las tareas y el avance de su propia área. Para ver los de **otra área**, en solo lectura y sin cambiarse de área, en Gestión → Tareas se elige el área y aparece un cuadro que pide el **código de acceso**. En la demo es **`123CENTRO`**. Dirección y Calidad ven todas las áreas sin código.
+Cada persona ve las tareas y el avance de su propia área. Para ver los de **otra área**, en solo lectura y sin cambiarse de área, se elige el área en **Mi puesto → Ver otra área** (cualquier persona, salvo la vista simple de maestranza) o en **Gestión → Tareas** (referentes), y aparece un cuadro que pide el **código de acceso**. En la demo es **`123CENTRO`**. Dirección y Calidad ven todas las áreas sin código.
+
+"Ver otra área" no es "Cambiar de área": no cambia el área de la persona. Mientras no se desbloquea, la pantalla no muestra nada del área, solo el aviso "Esta área requiere código de acceso". Desbloqueada, muestra "Viendo [Área] (solo lectura) · vence en N min" y "Volver a mi área", sin botones para agregar ni quitar. Si el desbloqueo vence o el backend responde 403, vuelve a pedir el código. Con `MODO_DEMO=true`, el aviso dice que es una demo y cuál es el código (lo toma de `CODIGO_ACCESO_AREA`, o `123CENTRO` si no está definida): es solo una pista, el código lo valida el backend.
 
 - **`123CENTRO` es solo de demo.** En producción se reemplaza por una autorización real por rol y área (por ejemplo, un permiso de lectura que asigna Gestión). Sin seed (`APP_SEED=false`, como en producción) ningún área tiene código y ninguna se puede desbloquear.
 - El código se configura en el backend con `app.demo.codigo-acceso-area` (variable `CODIGO_ACCESO_AREA`). Nunca está en el frontend ni en una migración: la columna `sectores.codigo_acceso_hash` (V5) guarda solo el hash BCrypt, y la completa el `DataSeeder` al arrancar, solo con `app.seed=true`.

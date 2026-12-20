@@ -39,6 +39,28 @@ describe("crearHttp", () => {
     await expect(crearApi(http).avisos.eliminar(4)).resolves.toBeUndefined();
   });
 
+  it("un 429 guarda los segundos del Retry-After; sin encabezado o con uno raro, null", async () => {
+    const conEncabezado = (valor: string | null) =>
+      crearHttp({
+        base: "",
+        fetch: async () =>
+          new Response(JSON.stringify({ status: 429, mensaje: "Probaste demasiados códigos.", campos: null }), {
+            status: 429,
+            headers: { "Content-Type": "application/json", ...(valor === null ? {} : { "Retry-After": valor }) },
+          }),
+      });
+    const error = (valor: string | null): Promise<ApiError> =>
+      conEncabezado(valor)
+        .pedir("GET", "/x")
+        .then(() => new ApiError(200, "sin error"))
+        .catch((e: unknown) => e as ApiError);
+
+    expect(await error("600")).toMatchObject({ status: 429, reintentarEnSegundos: 600 });
+    expect((await error(null)).reintentarEnSegundos).toBeNull();
+    expect((await error("Wed, 21 Oct 2026 07:28:00 GMT")).reintentarEnSegundos).toBeNull();
+    expect((await error("0")).reintentarEnSegundos).toBeNull();
+  });
+
   it("convierte el ErrorResponse del backend en ApiError con campos", async () => {
     const http = crearHttp({
       base: "",

@@ -20,3 +20,13 @@ export function datosDemo(): DatosDemo | null {
   if (process.env.MODO_DEMO !== "true") return null;
   return { usuarios: USUARIOS_DEMO, password: PASSWORD_DEMO };
 }
+
+/**
+ * Pista del código de acceso a otras áreas, para quien prueba la demo. Solo con MODO_DEMO=true. Es solo texto: el
+ * código lo valida el backend (app.demo.codigo-acceso-area). Si el backend usa otro, se define la misma variable
+ * CODIGO_ACCESO_AREA para el frontend.
+ */
+export function pistaCodigoArea(): string | null {
+  if (process.env.MODO_DEMO !== "true") return null;
+  return process.env.CODIGO_ACCESO_AREA?.trim() || "123CENTRO";
+}

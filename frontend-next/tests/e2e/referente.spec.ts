@@ -32,7 +32,7 @@ test.describe("referente.neuro", () => {
 
     await dialogo.getByLabel("Código de acceso").fill("no-es-el-codigo");
     await dialogo.getByRole("button", { name: "Ver el área" }).click();
-    await expect(dialogo.getByText("El código de acceso no es válido. Pedíselo a tu referente.")).toBeVisible();
+    await expect(dialogo.getByRole("alert")).toHaveText("El código de acceso no es válido. Pedíselo a tu referente.");
     await expect(page.getByText("Estás viendo Traumatología en solo lectura.")).toHaveCount(0);
 
     await dialogo.getByLabel("Código de acceso").fill("123CENTRO");

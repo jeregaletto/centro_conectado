@@ -1,4 +1,4 @@
-import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, apiErrorDesde } from "./errores";
+import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, apiErrorDesde, segundosRetryAfter } from "./errores";
 
 export type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Consulta = Record<string, string | number | boolean | null | undefined>;
@@ -73,7 +73,7 @@ export function crearHttp(op: OpcionesHttp): Http {
     } catch {
       datos = null;
     }
-    const error = apiErrorDesde(res.status, datos);
+    const error = apiErrorDesde(res.status, datos, segundosRetryAfter(res.headers.get("Retry-After")));
     if (error.status === 401) op.alNoAutorizado?.();
     throw error;
   }

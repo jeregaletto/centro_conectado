@@ -128,7 +128,18 @@ class AccesoAreaApiTest {
 
         mvc.perform(get("/api/puesto/tareas").param("sectorId", String.valueOf(pediatrica))
                         .header(HttpHeaders.AUTHORIZATION, bearer(token)).header(ENCABEZADO, acceso))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/puesto/avance").param("sectorId", String.valueOf(pediatrica))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token)).header(ENCABEZADO, acceso))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+
+        // Con el desbloqueo de otra persona, no: el token está atado a quien lo pidió.
+        String otro = login(crear(Rol.PROFESIONAL, "NEURO_ADULTOS"));
+        mvc.perform(get("/api/puesto/avance").param("sectorId", String.valueOf(pediatrica))
+                        .header(HttpHeaders.AUTHORIZATION, bearer(otro)).header(ENCABEZADO, acceso))
+                .andExpect(status().isForbidden());
     }
 
     @Test
