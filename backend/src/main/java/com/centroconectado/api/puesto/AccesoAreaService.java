@@ -95,7 +95,10 @@ public class AccesoAreaService {
             intentos.registrarFallo(claveIp);
             throw new CodigoAccesoInvalidoException();
         }
+        // También la IP: detrás del proxy de Next todos comparten la suya, y los fallos sueltos de varias personas no
+        // tienen por qué terminar bloqueando a todos. El límite por persona sigue cortando a quien prueba códigos.
         intentos.registrarExito(claveUsuario);
+        intentos.registrarExito(claveIp);
         JwtService.TokenEmitido token = jwtService.emitirDesbloqueoArea(p.id(), sector.getId(), duracion);
         return new DesbloqueoAreaDto(sector.getId(), sector.getNombre(), token.token(), token.expiraEn());
     }
