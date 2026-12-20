@@ -212,10 +212,10 @@ mvn spring-boot:run                      # http://localhost:8080 · Swagger: /sw
 # 2. Frontend
 cd frontend-next
 npm install
-npm run dev                              # http://localhost:3000
+MODO_DEMO=true npm run dev               # http://localhost:3000 · en PowerShell: $env:MODO_DEMO="true"; npm run dev
 ```
 
-En desarrollo, la pantalla de ingreso muestra "Probar con un rol" para entrar con un clic. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
+Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios de prueba**: una tarjeta por persona, con nombre, rol, puesto y área, y una marca de "Modo demo". Al elegir una tarjeta se completan el usuario y la contraseña de demostración y se entra con un clic. Sin `MODO_DEMO=true` (sin definir o con cualquier otro valor, también en desarrollo) el selector no aparece y la contraseña de demo no llega al navegador: solo la conoce el servidor de Next, que la pasa a la página de login cuando el modo demo está prendido. `INICIAR-DEMO.cmd` lo prende si no está definido. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
 
 | Usuario | Rol | Área |
 |---|---|---|
@@ -544,7 +544,7 @@ BACKEND_URL=http://<backend-interno>:8080 MODO_DEMO=false npm start
 | `JWT_SECRET` | backend | **Obligatorio.** Generalo con `openssl rand -base64 48`. |
 | `APP_SEED` | backend | `false` (no cargar datos de demostración). |
 | `BACKEND_URL` | frontend | URL interna del backend. |
-| `MODO_DEMO` | frontend | `false` (oculta el acceso rápido por rol). |
+| `MODO_DEMO` | frontend | Sin definir o `false`: oculta el selector de usuarios de prueba y no manda la contraseña de demo al navegador. |
 | `COOKIE_SECURE` | frontend | Por defecto `true` en producción. Se baja a `false` solo para pruebas por http. |
 
 ### Lista de verificación antes de salir a producción

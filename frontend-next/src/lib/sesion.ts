@@ -9,5 +9,3 @@ export const COOKIE_RECORDAR = "cc_recordar";
 
 /** Única clave que la app escribe en localStorage: códigos de mensajes anónimos del buzón. */
 export const CLAVE_CODIGOS_BUZON = "cc.buzon.codigos";
-
-export const PASSWORD_DEMO = "Centro2026!";

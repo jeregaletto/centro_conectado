@@ -145,6 +145,8 @@ if errorlevel 1 (
 )
 popd
 :frontend_compilado
+REM Selector de usuarios de prueba en el login: solo con MODO_DEMO=true (apagado por defecto).
+if not defined MODO_DEMO set "MODO_DEMO=true"
 set "MARCA_FRONTEND=frontend-next\.next\demo-frontend-cerrado.txt"
 if exist "%MARCA_FRONTEND%" del "%MARCA_FRONTEND%"
 start "Centro Conectado - frontend" /D "%~dp0frontend-next" cmd /k "npm run start & type nul > .next\demo-frontend-cerrado.txt"

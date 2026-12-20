@@ -11,10 +11,11 @@ import { api } from "@/lib/api";
 import { esApiError, SIN_CONEXION } from "@/lib/api/errores";
 import { saludo } from "@/lib/fechas";
 import { COLOR_ROL, destinoInicial, menuPara, PANTALLAS } from "@/lib/permisos";
-import { PASSWORD_DEMO } from "@/lib/sesion";
 import type { UsuarioActual } from "@/lib/tipos";
-import { BASE_COMPLETA, PERMISOS_DEMO, QUE_PUEDE, USUARIOS_DEMO } from "./demo";
+import type { DatosDemo } from "./credencialesDemo";
+import { BASE_COMPLETA, PERMISOS_DEMO, QUE_PUEDE } from "./demo";
 import { cambiarPasswordSchema, loginSchema } from "./schema";
+import { SelectorDemo } from "./SelectorDemo";
 import { cerrarSesion, iniciarSesion } from "./sesion";
 
 type Panel = "login" | "clave" | "vista";
@@ -23,7 +24,8 @@ interface Props {
   volver: string;
   vencida: boolean;
   cambiar: boolean;
-  modoDemo: boolean;
+  /** Usuarios y contraseña de prueba. Null fuera del modo demo (MODO_DEMO=true): no se muestra el selector. */
+  demo: DatosDemo | null;
 }
 
 function irA(ruta: string) {
@@ -31,7 +33,7 @@ function irA(ruta: string) {
   window.location.assign(ruta);
 }
 
-export function PantallaLogin({ volver, vencida, cambiar, modoDemo }: Props) {
+export function PantallaLogin({ volver, vencida, cambiar, demo }: Props) {
   const [panel, setPanel] = useState<Panel>(cambiar ? "clave" : "login");
   const [vistaPrevia, setVistaPrevia] = useState<UsuarioActual | null>(null);
 
@@ -54,7 +56,7 @@ export function PantallaLogin({ volver, vencida, cambiar, modoDemo }: Props) {
         {panel === "login" && (
           <PanelLogin
             vencida={vencida}
-            modoDemo={modoDemo}
+            demo={demo}
             alEntrar={(u) => {
               if (u.debeCambiarPassword) setPanel("clave");
               else irA(volver);
@@ -99,12 +101,12 @@ const CAMPOS_LOGIN = ["usuario", "password"] as const;
 
 function PanelLogin({
   vencida,
-  modoDemo,
+  demo,
   alEntrar,
   alVistaPrevia,
 }: {
   vencida: boolean;
-  modoDemo: boolean;
+  demo: DatosDemo | null;
   alEntrar: (u: UsuarioActual) => void;
   alVistaPrevia: (u: UsuarioActual) => void;
 }) {
@@ -132,20 +134,20 @@ function PanelLogin({
       return;
     }
     // Sin servidor y con un usuario de demo: mostramos cómo se ve la app para ese rol, con datos locales.
-    const demo = USUARIOS_DEMO.find((d) => d.usuario === valores.usuario.trim().toLowerCase());
-    if (sinServidor && modoDemo && demo && valores.password === PASSWORD_DEMO) {
+    const prueba = demo?.usuarios.find((d) => d.usuario === valores.usuario.trim().toLowerCase());
+    if (sinServidor && demo && prueba && valores.password === demo.password) {
       setGeneral(null);
       alVistaPrevia({
         id: 0,
-        usuario: demo.usuario,
-        nombre: demo.nombre,
-        apellido: demo.apellido,
-        puesto: demo.puesto,
-        rol: demo.rol,
-        rolEtiqueta: demo.etiqueta,
-        vista: demo.rol === "MAESTRANZA" ? "SIMPLE" : "COMPLETA",
-        sector: { id: 0, codigo: "", nombre: demo.sector },
-        permisos: PERMISOS_DEMO[demo.rol],
+        usuario: prueba.usuario,
+        nombre: prueba.nombre,
+        apellido: prueba.apellido,
+        puesto: prueba.puesto,
+        rol: prueba.rol,
+        rolEtiqueta: prueba.etiqueta,
+        vista: prueba.rol === "MAESTRANZA" ? "SIMPLE" : "COMPLETA",
+        sector: { id: 0, codigo: "", nombre: prueba.sector },
+        permisos: PERMISOS_DEMO[prueba.rol],
         debeCambiarPassword: false,
         areaConfirmada: true,
       });
@@ -154,9 +156,9 @@ function PanelLogin({
 
   function entrarComo(usuario: string) {
     const f = form.current;
-    if (!f) return;
+    if (!f || !demo) return;
     (f.elements.namedItem("usuario") as HTMLInputElement).value = usuario;
-    (f.elements.namedItem("password") as HTMLInputElement).value = PASSWORD_DEMO;
+    (f.elements.namedItem("password") as HTMLInputElement).value = demo.password;
     f.requestSubmit();
   }
 
@@ -227,38 +229,7 @@ function PanelLogin({
 
       <p className="mt-4.5 text-tinta-suave">¿Olvidaste la contraseña? Pedile a tu referente de sector que te la blanquee.</p>
 
-      {modoDemo && (
-        <section aria-labelledby="titulo-pisos" className="mt-10">
-          <h2 id="titulo-pisos" className="mb-1 text-[17px] font-bold">
-            Probar con un rol
-          </h2>
-          <p className="mb-3.5 text-[15px] text-tinta-suave">Datos de demostración. Cada línea entra como una persona distinta.</p>
-          <ul className="-mx-6">
-            {USUARIOS_DEMO.map((d) => (
-              <li key={d.usuario}>
-                <button
-                  type="button"
-                  onClick={() => entrarComo(d.usuario)}
-                  style={{ "--c": COLOR_ROL[d.rol] } as CSSProperties}
-                  className={
-                    "group relative grid min-h-16 w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-3 px-6 pt-2.5 pb-4.5 text-left " +
-                    "after:absolute after:inset-x-0 after:bottom-1.5 after:h-1.5 after:bg-(--c) after:transition-all " +
-                    "hover:after:bottom-1 hover:after:h-2.5 focus-visible:after:bottom-1 focus-visible:after:h-2.5 focus-visible:-outline-offset-3"
-                  }
-                >
-                  <span>
-                    <span className="block leading-tight font-bold">{d.etiqueta}</span>
-                    <span className="block text-[15px] text-tinta-suave">
-                      {d.nombre}, {d.puesto.toLowerCase()}
-                    </span>
-                  </span>
-                  <span className="text-[15px] font-bold">Entrar</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {demo && <SelectorDemo usuarios={demo.usuarios} alElegir={entrarComo} ocupado={ocupado} />}
     </section>
   );
 }
