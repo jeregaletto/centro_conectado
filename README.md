@@ -329,6 +329,7 @@ Tres cosas que pueden pasar:
 
 ### Datos y puertos
 
+- **Base vigente de la demo: `centro_conectado_paso3`**, en el mismo contenedor. Está sembrada con el modelo actual (20 áreas, todos los usuarios de la tabla de arriba con sus facultades, la Agenda con ateneo y reunión del equipo de gestión, y los Valores del Centro). Si no existe, `INICIAR-DEMO.cmd` la crea vacía y el backend la siembra en ese primer arranque. Nunca vacía una base existente. La anterior, `centro_conectado`, quedó intacta con el modelo previo al paso de áreas (6 sectores, sin `terapista` ni `docencia`). Para volver a ella: `set DB_NOMBRE=centro_conectado` antes de correr el script.
 - **Los datos viven en el volumen de Docker `backend_centro_pgdata_pgvector`**, así que sobreviven a los reinicios. Para empezar de cero, usá `docker compose -f backend\docker-compose.yml down -v`. Ese comando borra el volumen: en el próximo arranque se vuelven a cargar los datos de demostración y a indexar los documentos, lo que consume cuota de Gemini.
 - **Otro programa ocupa el puerto 5433.** Puede ser otro contenedor (por ejemplo `rag-db`, de otro proyecto) o un programa instalado. En los dos casos el script se detiene, y si es un contenedor dice cuál. Tenés dos salidas:
   - detenerlo con `docker stop rag-db`;
