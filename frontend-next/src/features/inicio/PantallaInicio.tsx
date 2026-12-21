@@ -104,7 +104,7 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
         {!simple && <Accesos usuario={usuario} inicio={inicio} />}
 
         {simple && inicio.pedidosPendientes > 0 && (
-          <Tarjeta href="/pedidos" acento="senal">
+          <Tarjeta href="/pedidos" acento="primario">
             <TituloTarjeta>
               <span className="inline-flex items-center gap-2">
                 <Icono nombre="flechas" />
@@ -116,12 +116,13 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
         )}
 
         <Seccion titulo="Importante" id="t-importante">
-          {fijados.length ? fijados.map(aviso) : <Vacio>No hay avisos importantes. Todo al día.</Vacio>}
+          {fijados.length ? <div className="escalonada">{fijados.map(aviso)}</div> : <Vacio>No hay avisos importantes. Todo al día.</Vacio>}
         </Seccion>
 
         <Seccion titulo="Agenda de hoy" id="t-agenda">
           {inicio.agendaHoy.length ? (
-            inicio.agendaHoy.map((e) => (
+            <div className="escalonada">
+            {inicio.agendaHoy.map((e) => (
               <Tarjeta key={claveEntrada(e)} href={e.enlace ?? `/agenda?evento=${e.id}`}>
                 <TituloTarjeta>
                   {e.todoElDia ? "Desde hoy" : hora(e.inicio)} · {e.titulo}
@@ -137,7 +138,8 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
                   </Meta>
                 )}
               </Tarjeta>
-            ))
+            ))}
+            </div>
           ) : (
             <Vacio>Hoy no hay eventos.</Vacio>
           )}

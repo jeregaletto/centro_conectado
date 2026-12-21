@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { ProveedorSesion } from "@/components/ProveedorSesion";
-import { Cargando } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { usuarioActual } from "@/lib/api/servidor";
 
 /**
@@ -12,7 +12,7 @@ import { usuarioActual } from "@/lib/api/servidor";
  */
 export default function LayoutCuenta({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<Cargando texto="Entrando…" />}>
+    <Suspense fallback={<Esqueleto texto="Entrando…" />}>
       <Marco>{children}</Marco>
     </Suspense>
   );

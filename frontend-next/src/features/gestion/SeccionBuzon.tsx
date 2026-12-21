@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada, claseTextarea } from "@/components/ui/Campo";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Acciones } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { texto } from "@/features/comun/formularios";
@@ -36,7 +37,7 @@ export function SeccionBuzon() {
       </Campo>
       <Mensaje tipo="error">{error}</Mensaje>
       {cargando ? (
-        <Cargando />
+        <Esqueleto />
       ) : !datos || datos.length === 0 ? (
         !error && <Vacio>No hay mensajes en este estado.</Vacio>
       ) : (

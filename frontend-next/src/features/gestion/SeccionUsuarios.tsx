@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada } from "@/components/ui/Campo";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Acciones, Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { Plegable } from "@/components/ui/Varios";
@@ -144,7 +145,7 @@ export function SeccionUsuarios({ sectores }: { sectores: Sector[] }) {
       </Campo>
       <Mensaje tipo="error">{error}</Mensaje>
       {!datos ? (
-        !error && <Cargando />
+        !error && <Esqueleto />
       ) : lista.length === 0 ? (
         <Vacio>Sin resultados.</Vacio>
       ) : (

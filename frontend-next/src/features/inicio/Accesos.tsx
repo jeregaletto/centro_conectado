@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Icono } from "@/components/ui/Icono";
+import { ELEVACION } from "@/components/ui/Tarjeta";
 import { accesosInicio, PANTALLAS, type ClavePantalla } from "@/lib/permisos";
 import type { Inicio, UsuarioActual } from "@/lib/tipos";
 
@@ -38,12 +39,12 @@ export function Accesos({
               <Link
                 href={p.href}
                 data-acceso={clave}
-                className="flex h-full min-h-24 flex-col items-start gap-1 rounded-cc bg-papel p-3.5 font-bold text-tinta no-underline hover:shadow-[0_2px_0_var(--borde)] simple:min-h-28"
+                className={`flex h-full min-h-24 flex-col items-start gap-1 rounded-cc bg-papel p-3.5 font-bold text-tinta no-underline simple:min-h-28 ${ELEVACION}`}
               >
                 <span className="flex w-full items-center justify-between gap-2">
                   <Icono nombre={p.icono} className="size-7" />
                   {contador && (
-                    <span className="rounded-full bg-senal px-2 text-sm leading-6 text-tinta" data-testid={`contador-${clave}`}>
+                    <span className="rounded-full bg-primario px-2 text-sm leading-6 text-papel" data-testid={`contador-${clave}`}>
                       {contador}
                     </span>
                   )}

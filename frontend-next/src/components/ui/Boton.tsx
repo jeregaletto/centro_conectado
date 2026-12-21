@@ -3,20 +3,23 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export type VarianteBoton = "primario" | "secundario" | "peligro" | "enlace";
 
+// Press: scale 0.98 (no en la vista simple ni deshabilitado). Colores y escala con los tokens de movimiento.
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-cc border-2 font-bold no-underline cursor-pointer " +
-  "transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
+  "transition-[color,background-color,border-color,transform] duration-corta ease-cc " +
+  "enabled:active:scale-[0.98] [a&]:active:scale-[0.98] simple:active:scale-100! " +
+  "disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
 
 const VARIANTES: Record<VarianteBoton, string> = {
-  primario: "border-tinta bg-tinta text-papel hover:bg-[#0b231e]",
-  secundario: "border-tinta bg-papel text-tinta hover:bg-pared",
+  primario: "border-primario bg-primario text-papel hover:border-primario-hover hover:bg-primario-hover",
+  secundario: "border-primario bg-papel text-primario hover:bg-primario-fondo",
   peligro: "border-error bg-papel text-error hover:bg-error-fondo",
-  enlace: "border-transparent bg-transparent text-tinta underline px-0! min-h-0!",
+  enlace: "border-transparent bg-transparent text-primario underline px-0! min-h-0!",
 };
 
 const TAMANOS = {
   normal: "min-h-toque px-5 text-[17px] simple:text-xl",
-  chico: "min-h-10 px-3 text-[15px] simple:min-h-14 simple:text-lg",
+  chico: "min-h-11 px-3 text-[15px] simple:min-h-14 simple:text-lg",
 } as const;
 
 export function clasesBoton(variante: VarianteBoton = "primario", tamano: keyof typeof TAMANOS = "normal", ancho = false) {

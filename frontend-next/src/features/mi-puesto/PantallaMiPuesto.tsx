@@ -105,7 +105,7 @@ export function PantallaMiPuesto({ inicial, sectores, pistaCodigo }: Props) {
             {mp.tareas.length === 0 ? (
               <Vacio>Tu sector todavía no cargó tareas para tu puesto. Consultá a tu referente.</Vacio>
             ) : (
-              <ul>
+              <ul className="escalonada">
                 {mp.tareas.map((t) => (
                   <li key={t.id}>
                     <button
@@ -130,10 +130,10 @@ export function PantallaMiPuesto({ inicial, sectores, pistaCodigo }: Props) {
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`grid size-10 place-items-center rounded-full border-[3px] ${t.completada ? "border-ok bg-ok text-papel" : "border-borde"}`}
+                        className={`grid size-10 place-items-center rounded-full border-[3px] transition-colors duration-media ease-cc ${t.completada ? "border-ok bg-ok text-papel" : "border-borde"}`}
                       >
                         {t.completada && (
-                          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={3}>
+                          <svg viewBox="0 0 24 24" className="check-animado size-6" fill="none" stroke="currentColor" strokeWidth={3}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="m6 12 4 4 8-8" />
                           </svg>
                         )}

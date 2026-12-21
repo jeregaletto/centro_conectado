@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada, claseTextarea, GrupoOpciones, Opcion } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { Pestanas, Plegable } from "@/components/ui/Varios";
@@ -91,11 +92,11 @@ export function PantallaPedidos({ recibidosIniciales, sectores }: { recibidosIni
         <Mensaje tipo="error">{error}</Mensaje>
         <div id="lista-pedidos" role="tabpanel" aria-live="polite" aria-busy={cargando}>
           {cargando ? (
-            <Cargando />
+            <Esqueleto />
           ) : !pedidos || pedidos.length === 0 ? (
             !error && <Vacio>{VACIO[bandeja]}</Vacio>
           ) : (
-            <ul>
+            <ul className="escalonada">
               {pedidos.map((p) => (
                 <li key={p.id}>
                   <Tarjeta href={`/pedidos/${p.id}`} acento={p.vencido ? "error" : "neutro"}>

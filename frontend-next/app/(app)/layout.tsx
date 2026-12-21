@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, ViewTransition, type ReactNode } from "react";
 
 import { ProveedorSesion } from "@/components/ProveedorSesion";
-import { Cargando } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { NavegacionPrincipal } from "@/components/ui/NavegacionPrincipal";
 import { usuarioActual } from "@/lib/api/servidor";
 
@@ -13,7 +13,7 @@ import { usuarioActual } from "@/lib/api/servidor";
  */
 export default function LayoutApp({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<Cargando texto="Entrando…" />}>
+    <Suspense fallback={<Esqueleto texto="Entrando…" />}>
       <Marco>{children}</Marco>
     </Suspense>
   );
@@ -25,8 +25,12 @@ async function Marco({ children }: { children: ReactNode }) {
   if (!usuario.areaConfirmada) redirect("/elegir-area");
   return (
     <ProveedorSesion usuario={usuario}>
-      {/* Desde lg la navegación es una columna a la izquierda: el contenido se corre su ancho. */}
-      <div className="lg:pl-60">{children}</div>
+      {/* Desde lg la navegación es una columna a la izquierda: el contenido se corre su ancho.
+          Al cambiar de pantalla, el contenido hace un crossfade (View Transitions de React; sin soporte del navegador,
+          cambia sin animar). La navegación queda afuera: no se funde, solo desliza su indicador. */}
+      <ViewTransition>
+        <div className="lg:pl-60">{children}</div>
+      </ViewTransition>
       <NavegacionPrincipal />
     </ProveedorSesion>
   );

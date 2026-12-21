@@ -38,14 +38,14 @@ export function Campana() {
     <Link
       href="/notificaciones"
       aria-label={etiqueta}
-      className="relative inline-grid size-12 place-items-center rounded-full bg-white/15 text-texto-rol"
+      className="relative inline-grid size-12 place-items-center rounded-full bg-texto-rol/15 text-texto-rol"
     >
       <Icono nombre="campana" />
       <span
         data-testid="contador-notificaciones"
         data-valor={n}
         hidden={n === 0}
-        className="absolute -top-0.5 -right-1 min-w-6 rounded-full bg-senal px-1.5 text-center text-sm leading-6 font-bold text-tinta"
+        className="absolute -top-0.5 -right-1 min-w-6 rounded-full bg-papel px-1.5 text-center text-sm leading-6 font-bold text-primario ring-2 ring-rol"
       >
         {n > 99 ? "99+" : n}
       </span>
@@ -64,13 +64,13 @@ interface PropsEncabezado {
 
 export function Encabezado({ titulo, subtitulo, antetitulo, volver, campana = true }: PropsEncabezado) {
   return (
-    <header className="border-b-[6px] border-senal bg-rol px-4 pt-4 pb-5 text-texto-rol">
+    <header className="sobre-rol border-b-[6px] border-[color-mix(in_srgb,var(--color-rol)_70%,var(--tinta))] bg-rol px-4 pt-4 pb-5 text-texto-rol">
       <div className="mx-auto flex max-w-3xl items-center gap-3">
         {volver && (
           <Link
             href={volver}
             aria-label="Volver"
-            className="inline-grid size-11 shrink-0 place-items-center rounded-full bg-white/15 text-texto-rol"
+            className="inline-grid size-11 shrink-0 place-items-center rounded-full bg-texto-rol/15 text-texto-rol"
           >
             <Icono nombre="volver" />
           </Link>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Cargando } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { datosDemo } from "@/features/login/credencialesDemo";
 import { PantallaLogin } from "@/features/login/PantallaLogin";
 import { rutaSegura } from "@/lib/rutas";
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Ingresar" };
 
 export default function PaginaLogin({ searchParams }: PageProps<"/login">) {
   return (
-    <Suspense fallback={<Cargando />}>
+    <Suspense fallback={<Esqueleto />}>
       <Login searchParams={searchParams} />
     </Suspense>
   );

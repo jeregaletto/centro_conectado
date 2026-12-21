@@ -8,9 +8,10 @@ import { EnlaceBoton } from "@/components/ui/Boton";
 import { Campo, claseEntrada } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Icono } from "@/components/ui/Icono";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Meta, Tarjeta } from "@/components/ui/Tarjeta";
-import { Pestanas } from "@/components/ui/Varios";
+import { PanelAnimado, Pestanas } from "@/components/ui/Varios";
 import { useConsulta, useRetardo } from "@/features/comun/hooks";
 import { api } from "@/lib/api";
 import type { AQuienAcudir, Contacto, Sector } from "@/lib/tipos";
@@ -42,7 +43,7 @@ export function PantallaEquipo({
       <Encabezado titulo="Equipo" subtitulo="Organigrama, directorio y a quién acudir" />
       <Contenido>
         <Pestanas etiqueta="Secciones de Equipo" opciones={PESTANAS_EQUIPO} activa={pestana} alCambiar={setPestana} panel="panel-equipo" />
-        <div id="panel-equipo" role="tabpanel" aria-label={PESTANAS_EQUIPO.find((p) => p.valor === pestana)?.texto}>
+        <PanelAnimado clave={pestana} id="panel-equipo" role="tabpanel" aria-label={PESTANAS_EQUIPO.find((p) => p.valor === pestana)?.texto}>
           {pestana === "organigrama" && (
             <>
               <VisorOrganigrama />
@@ -58,7 +59,7 @@ export function PantallaEquipo({
               <TablaAcudir filas={aQuienAcudir} />
             </>
           )}
-        </div>
+        </PanelAnimado>
       </Contenido>
     </>
   );
@@ -120,7 +121,7 @@ function Directorio({
       <Mensaje tipo="error">{error ?? errorInicial}</Mensaje>
       <div aria-live="polite" aria-busy={cargando}>
         {cargando ? (
-          <Cargando texto="Buscando…" />
+          <Esqueleto texto="Buscando…" />
         ) : !personas || personas.length === 0 ? (
           !error && <Vacio>No encontramos a nadie con esa búsqueda. Probá con otro nombre o área.</Vacio>
         ) : (

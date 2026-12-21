@@ -8,6 +8,7 @@ import { Icono } from "@/components/ui/Icono";
 import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { BarraAvance, Seccion } from "@/components/ui/Varios";
+import { Esqueleto } from "@/components/ui/Esqueleto";
 import { ModalCodigoArea } from "@/features/gestion/ModalCodigoArea";
 import { api } from "@/lib/api";
 import { esApiError, mensajeAmigable } from "@/lib/api/errores";
@@ -183,7 +184,7 @@ export function VistaAreaAjena({ area, general, expira, pistaCodigo, alDesbloque
       </div>
       <Mensaje tipo="error">{error}</Mensaje>
       {!visibles ? (
-        !error && <p className="text-tinta-suave">Cargando {area.nombre}…</p>
+        !error && <Esqueleto texto={`Cargando ${area.nombre}…`} />
       ) : (
         <>
           <Seccion titulo="Avance de hoy" id="ajena-avance">

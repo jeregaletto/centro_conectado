@@ -1,18 +1,22 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export type AcentoTarjeta = "neutro" | "senal" | "error" | "alerta" | "ok" | "apagado";
+export type AcentoTarjeta = "neutro" | "primario" | "error" | "alerta" | "ok" | "apagado";
 
 const ACENTOS: Record<AcentoTarjeta, string> = {
   neutro: "border-l-pared-2",
-  senal: "border-l-senal",
+  primario: "border-l-primario",
   error: "border-l-error",
-  alerta: "border-l-[#b25e00]",
+  alerta: "border-l-alerta",
   ok: "border-l-ok",
   apagado: "border-l-borde opacity-85",
 };
 
 const BASE = "mb-2.5 block rounded-cc border-l-[6px] bg-papel px-4 py-3.5 text-tinta no-underline";
+
+/** Hover y press de lo que se toca: elevación leve y scale 0.98 (nada en la vista simple). */
+export const ELEVACION =
+  "transition-[transform,box-shadow] duration-corta ease-cc hover:-translate-y-px hover:shadow-[0_6px_16px_-10px_color-mix(in_srgb,var(--tinta)_45%,transparent)] active:scale-[0.98] simple:hover:translate-y-0 simple:active:scale-100";
 
 interface PropsTarjeta {
   acento?: AcentoTarjeta;
@@ -27,7 +31,7 @@ export function Tarjeta({ acento = "neutro", href, como = "article", id, classNa
   const clases = `${BASE} ${ACENTOS[acento]} ${className}`;
   if (href) {
     return (
-      <Link href={href} id={id} className={`${clases} hover:shadow-[0_2px_0_var(--borde)]`}>
+      <Link href={href} id={id} className={`${clases} ${ELEVACION}`}>
         {children}
       </Link>
     );
@@ -61,7 +65,7 @@ const TONOS: Record<TonoChip, string> = {
   ok: "bg-ok-fondo text-ok",
   info: "bg-info-fondo text-info",
   apagado: "bg-pared-2 text-tinta-suave",
-  violeta: "bg-[#EFE8F7] text-[#5B3A8C]",
+  violeta: "bg-violeta-fondo text-violeta",
 };
 
 export function Chip({ tono = "neutro", children }: { tono?: TonoChip; children: ReactNode }) {

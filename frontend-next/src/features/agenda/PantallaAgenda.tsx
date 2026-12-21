@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Boton, EnlaceBoton } from "@/components/ui/Boton";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Icono } from "@/components/ui/Icono";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Acciones, Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { useAccion, useConsulta } from "@/features/comun/hooks";
@@ -49,7 +50,7 @@ function FiltroAlcance({ valor, alCambiar }: { valor: AlcanceAgenda; alCambiar: 
             className={
               "inline-flex min-h-11 cursor-pointer items-center rounded-[9px] px-3 font-bold text-tinta-suave simple:min-h-14 " +
               "has-[:checked]:bg-papel has-[:checked]:text-tinta has-[:checked]:shadow-[0_1px_0_var(--borde)] " +
-              "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-senal"
+              "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
             }
           >
             <input
@@ -131,7 +132,7 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, alcanceInicial, even
         <Mensaje tipo="error">{error}</Mensaje>
         <div aria-live="polite" aria-busy={cargando}>
           {cargando ? (
-            <Cargando />
+            <Esqueleto />
           ) : porDia.size === 0 ? (
             !error && (
               <Vacio>
@@ -141,7 +142,8 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, alcanceInicial, even
               </Vacio>
             )
           ) : (
-            [...porDia.keys()].sort().map((dia) => (
+            <div className="escalonada">
+            {[...porDia.keys()].sort().map((dia) => (
               <section key={dia} aria-label={fechaLarga(dia)}>
                 <h2 className="mt-6 mb-2.5 text-[19px] font-bold first-letter:uppercase first:mt-1">
                   {dia === hoyDia ? `Hoy, ${fechaLarga(dia)}` : fechaLarga(dia)}
@@ -152,8 +154,8 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, alcanceInicial, even
                     <Tarjeta
                       key={idEntrada(e)}
                       id={idEntrada(e)}
-                      acento={resaltado ? "senal" : e.origen === "CAMBIO_HORARIO" ? "alerta" : "neutro"}
-                      className={resaltado ? "ring-3 ring-senal" : ""}
+                      acento={resaltado ? "primario" : e.origen === "CAMBIO_HORARIO" ? "alerta" : "neutro"}
+                      className={resaltado ? "ring-3 ring-primario" : ""}
                     >
                       {e.origen === "CAMBIO_HORARIO" ? (
                         <Chip tono="alerta">
@@ -210,7 +212,8 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, alcanceInicial, even
                   );
                 })}
               </section>
-            ))
+            ))}
+            </div>
           )}
         </div>
       </Contenido>

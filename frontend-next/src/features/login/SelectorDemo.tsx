@@ -17,7 +17,7 @@ interface Props {
 export function SelectorDemo({ usuarios, alElegir, ocupado = false }: Props) {
   return (
     <section aria-labelledby="titulo-demo" className="mt-10">
-      <p className="mb-2 inline-block rounded-full bg-senal px-3 py-0.5 text-sm font-bold text-tinta">Modo demo</p>
+      <p className="mb-2 inline-block rounded-full bg-primario px-3 py-0.5 text-sm font-bold text-papel">Modo demo</p>
       <h2 id="titulo-demo" className="mb-1 text-[17px] font-bold">
         Entrar con un usuario de prueba
       </h2>
