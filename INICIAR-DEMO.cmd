@@ -18,9 +18,9 @@ set "CONTENEDOR=centro-conectado-db"
 set "JAR=target\centro-conectado-api-0.1.0.jar"
 set "SPRING_PROFILES_ACTIVE=postgres"
 REM DB_NOMBRE: base de la demo dentro del contenedor. La vigente es centro_conectado_paso3 (sembrada con el modelo
-REM del paso 3: 20 áreas, terapista, docencia, Agenda y Valores). La anterior, centro_conectado, queda intacta para
-REM volver atrás:   set DB_NOMBRE=centro_conectado   antes de correr este script. Si la base no existe, se crea vacía
-REM y el backend la llena con el seed al arrancar (la primera vez vectoriza los documentos con Gemini).
+REM del paso 3: 20 áreas, terapista, docencia, Agenda y Valores). Para otra:   set DB_NOMBRE=<nombre>   antes de
+REM correr este script. Si la base no existe, se crea vacía y el backend la llena con el seed al arrancar (la primera
+REM vez vectoriza los documentos con Gemini).
 if not defined DB_NOMBRE set "DB_NOMBRE=centro_conectado_paso3"
 echo %DB_NOMBRE%| findstr /r /x "[a-z0-9_]*" >nul || goto :nombre_invalido
 set "DB_URL=jdbc:postgresql://localhost:%DB_PUERTO_HOST%/%DB_NOMBRE%"
