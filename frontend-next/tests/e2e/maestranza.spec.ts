@@ -29,6 +29,10 @@ test.describe("maestranza (vista simple, 390×844)", () => {
     await barra.getByRole("link", { name: "Mi puesto" }).click();
     await page.waitForURL("**/mi-puesto");
     await pantallaSinErrores(page);
+    // Su área se ve, pero el cambio se lo pide a su referente: no tiene el enlace a Cambiar de área.
+    await expect(page.getByText(/^Tu área: /)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Cambiar de área" })).toHaveCount(0);
+    await expect(page.getByText("Para cambiar de área, pedíselo a tu referente.")).toBeVisible();
     const tarea = page.getByRole("button", { pressed: false }).first();
     const nombre = (await tarea.locator("span.font-bold").first().textContent()) ?? "";
     const avanceAntes = await page.getByTestId("avance-texto").textContent();
