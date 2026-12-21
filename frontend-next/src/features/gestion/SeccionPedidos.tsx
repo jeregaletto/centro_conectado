@@ -1,6 +1,7 @@
 "use client";
 
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { Seccion } from "@/components/ui/Varios";
 import { useConsulta } from "@/features/comun/hooks";
@@ -12,7 +13,7 @@ import type { EstadoPedido } from "@/lib/tipos";
 export function SeccionPedidos() {
   const { datos, error } = useConsulta("tablero", () => api.pedidos.todos());
   if (error) return <Mensaje tipo="error">{error}</Mensaje>;
-  if (!datos) return <Cargando />;
+  if (!datos) return <Esqueleto />;
 
   const cuenta = new Map<EstadoPedido, number>();
   for (const p of datos) cuenta.set(p.estado, (cuenta.get(p.estado) ?? 0) + 1);

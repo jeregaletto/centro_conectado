@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada } from "@/components/ui/Campo";
 import { Icono } from "@/components/ui/Icono";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Acciones, Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { BarraAvance, Plegable, Seccion } from "@/components/ui/Varios";
@@ -101,7 +102,7 @@ export function SeccionTareas({ sectores }: { sectores: Sector[] }) {
         </Boton>
       )}
       {cargando || !datos ? (
-        !error && <Cargando />
+        !error && <Esqueleto />
       ) : (
         <>
           <Seccion titulo="Avance de hoy" id="t-avance">

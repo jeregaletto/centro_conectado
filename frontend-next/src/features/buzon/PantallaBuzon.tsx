@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada, claseTextarea, GrupoOpciones, Opcion } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Plegable, Seccion } from "@/components/ui/Varios";
 import { marcado, texto } from "@/features/comun/formularios";
 import { useEnvio } from "@/features/comun/hooks";
@@ -136,7 +137,7 @@ export function PantallaBuzon({ codigoInicial, seguimientoInicial, errorSeguimie
         <Seccion titulo="Mis mensajes" id="t-mios">
           <Mensaje tipo="error">{errorMios}</Mensaje>
           {mios === null ? (
-            !errorMios && <Cargando />
+            !errorMios && <Esqueleto />
           ) : mios.length === 0 ? (
             <Vacio>Todavía no enviaste mensajes.</Vacio>
           ) : (

@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Opcion } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Meta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { useAccion, useConsulta } from "@/features/comun/hooks";
@@ -64,11 +65,11 @@ export function PantallaNotificaciones({ iniciales }: { iniciales: Notificacion[
         <Mensaje tipo="error">{error}</Mensaje>
         <div aria-live="polite" aria-busy={cargando}>
           {cargando ? (
-            <Cargando />
+            <Esqueleto />
           ) : !datos || datos.length === 0 ? (
             !error && <Vacio>No tenés notificaciones.</Vacio>
           ) : (
-            <ul>
+            <ul className="escalonada">
               {datos.map((n) => {
                 const ruta = rutaDeLink(n.link);
                 return (

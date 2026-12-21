@@ -3,9 +3,12 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export type VarianteBoton = "primario" | "secundario" | "peligro" | "enlace";
 
+// Press: scale 0.98 (no en la vista simple ni deshabilitado). Colores y escala con los tokens de movimiento.
 const BASE =
   "inline-flex items-center justify-center gap-2 rounded-cc border-2 font-bold no-underline cursor-pointer " +
-  "transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
+  "transition-[color,background-color,border-color,transform] duration-corta ease-cc " +
+  "enabled:active:scale-[0.98] [a&]:active:scale-[0.98] simple:active:scale-100! " +
+  "disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
 
 const VARIANTES: Record<VarianteBoton, string> = {
   primario: "border-primario bg-primario text-papel hover:border-primario-hover hover:bg-primario-hover",

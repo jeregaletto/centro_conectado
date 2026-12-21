@@ -6,7 +6,8 @@ import { Boton, EnlaceBoton } from "@/components/ui/Boton";
 import { Campo, claseEntrada, claseTextarea } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Icono } from "@/components/ui/Icono";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Acciones, Chip, Meta, Tarjeta, TituloTarjeta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { Plegable } from "@/components/ui/Varios";
@@ -120,7 +121,7 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
         <Mensaje tipo="error">{error}</Mensaje>
         <div aria-live="polite" aria-busy={cargando}>
           {cargando ? (
-            <Cargando texto="Buscando…" />
+            <Esqueleto texto="Buscando…" />
           ) : !docs || docs.length === 0 ? (
             !error && <Vacio>No hay documentos con esa búsqueda.</Vacio>
           ) : (

@@ -17,7 +17,8 @@ import {
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada } from "@/components/ui/Campo";
 import { Icono } from "@/components/ui/Icono";
-import { Cargando, Mensaje } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje } from "@/components/ui/Mensaje";
 import { api } from "@/lib/api";
 import { MENSAJES } from "@/lib/api/errores";
 import type { FuenteAsistente, RespuestaAsistente } from "@/lib/tipos";
@@ -64,7 +65,7 @@ export function PanelAsistente() {
       <h2 id="titulo-asistente" className="mt-1 mb-2.5 text-[19px] font-bold simple:text-[22px]">
         {TEXTOS.titulo}
       </h2>
-      {estado === "consultando" && <Cargando texto="Consultando el asistente…" />}
+      {estado === "consultando" && <Esqueleto texto="Consultando el asistente…" />}
       {estado === "deshabilitado" && <Mensaje tipo="info">{TEXTOS.deshabilitado}</Mensaje>}
       {estado === "sin-estado" && <Mensaje tipo="info">{TEXTOS.sinEstado}</Mensaje>}
     </section>

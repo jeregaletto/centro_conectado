@@ -40,6 +40,16 @@ const config: Config = {
       minHeight: {
         toque: "var(--toque)",
       },
+      // Tokens de movimiento (app/globals.css): duration-corta|media|larga y ease-cc|salida.
+      transitionDuration: {
+        corta: "var(--dur-corta)",
+        media: "var(--dur-media)",
+        larga: "var(--dur-larga)",
+      },
+      transitionTimingFunction: {
+        cc: "var(--ease)",
+        salida: "var(--ease-salida)",
+      },
     },
   },
 };

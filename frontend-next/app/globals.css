@@ -41,6 +41,15 @@
   --color-rol: var(--primario);
   --texto-rol: #ffffff;
   --toque: 48px;
+
+  /* Movimiento: duraciones de 150 a 300 ms y un mismo easing en toda la app. */
+  --dur-corta: 150ms; /* hover, press, colores */
+  --dur-media: 220ms; /* diálogos, toasts, crossfade de pantallas */
+  --dur-larga: 300ms; /* alturas que se despliegan, barra de avance, escalonado */
+  --ease: cubic-bezier(0.2, 0, 0, 1); /* arranca rápido y frena suave */
+  --ease-salida: cubic-bezier(0.4, 0, 1, 1); /* lo que se va: acelera al irse */
+  /* Permite animar hasta height: auto (plegables). */
+  interpolate-size: allow-keywords;
 }
 
 [data-vista="SIMPLE"] {
@@ -86,17 +95,43 @@ textarea:focus-visible {
   border-color: var(--tinta);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* ============================================================================================================
+   Movimiento. Reglas: solo transform y opacity en lo que se repite; nada bloquea la interacción; la vista
+   simple (maestranza) queda con lo mínimo, y prefers-reduced-motion apaga todo lo que no es esencial (al final).
+   ============================================================================================================ */
+
+/* ---- Pantallas: crossfade con View Transitions (React <ViewTransition> en app/(app)/layout.tsx). Sin soporte del
+   navegador, React cambia la pantalla sin animar. ---- */
+::view-transition-group(*) {
+  animation-duration: var(--dur-media);
+  animation-timing-function: var(--ease);
+}
+/* La barra de navegación y el encabezado no se funden: quedan quietos mientras cambia el contenido. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
 }
 
+/* ---- Diálogos (<dialog> con showModal): entrada con fade + scale, salida suave, fondo difuminado. ---- */
+dialog {
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    opacity var(--dur-media) var(--ease),
+    transform var(--dur-media) var(--ease),
+    overlay var(--dur-media) allow-discrete,
+    display var(--dur-media) allow-discrete;
+}
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
 /* Diálogos modales (showModal): el scroll no pasa a la página de atrás. */
 dialog:modal {
   overscroll-behavior: contain;
@@ -104,5 +139,152 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(38 38 42 / 0.55);
+  background: transparent;
+  backdrop-filter: blur(0);
+  transition:
+    background-color var(--dur-media) var(--ease),
+    backdrop-filter var(--dur-media) var(--ease),
+    overlay var(--dur-media) allow-discrete,
+    display var(--dur-media) allow-discrete;
+}
+dialog[open]::backdrop {
+  background: color-mix(in srgb, var(--tinta) 55%, transparent);
+  backdrop-filter: blur(4px);
+}
+@starting-style {
+  dialog[open]::backdrop {
+    background: transparent;
+    backdrop-filter: blur(0);
+  }
+}
+
+/* ---- Listas: aparición escalonada corta al cargar (tareas, avisos, pedidos, agenda, notificaciones). ---- */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.escalonada > * {
+  animation: aparecer var(--dur-larga) var(--ease) both;
+}
+.escalonada > :nth-child(2) { animation-delay: 30ms; }
+.escalonada > :nth-child(3) { animation-delay: 60ms; }
+.escalonada > :nth-child(4) { animation-delay: 90ms; }
+.escalonada > :nth-child(5) { animation-delay: 120ms; }
+.escalonada > :nth-child(6) { animation-delay: 150ms; }
+.escalonada > :nth-child(n + 7) { animation-delay: 180ms; }
+
+/* Contenido nuevo de una pestaña o un panel: solo fade (y un desplazamiento mínimo). */
+.entrada {
+  animation: aparecer var(--dur-media) var(--ease) both;
+}
+
+/* ---- Tarea completada: el check entra con un pop y se dibuja el trazo. ---- */
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes check-trazo {
+  from {
+    stroke-dashoffset: 20;
+  }
+}
+.check-animado {
+  animation: check-pop var(--dur-media) var(--ease) both;
+}
+.check-animado path {
+  stroke-dasharray: 20;
+  animation: check-trazo var(--dur-larga) var(--ease) both;
+}
+
+/* ---- Plegables (<details>): la altura se despliega hasta auto y el contenido aparece con fade. ---- */
+details.plegable::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow-y: clip;
+  transition:
+    block-size var(--dur-larga) var(--ease),
+    opacity var(--dur-media) var(--ease),
+    content-visibility var(--dur-larga) allow-discrete;
+}
+details.plegable[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+/* ---- Skeletons: un brillo suave que recorre el bloque (solo transform). ---- */
+@keyframes brillo {
+  to {
+    transform: translateX(100%);
+  }
+}
+.esqueleto {
+  position: relative;
+  overflow: hidden;
+  background: var(--pared-2);
+}
+.esqueleto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--papel) 60%, transparent), transparent);
+  animation: brillo 1.4s var(--ease) infinite;
+}
+
+/* ---- Toasts: entran desde abajo con fade y salen igual. ---- */
+.toast {
+  /* backwards (no both): al terminar la entrada, la animación suelta opacity y transform para la salida. */
+  animation: aparecer var(--dur-media) var(--ease) backwards;
+  transition:
+    opacity var(--dur-corta) var(--ease-salida),
+    transform var(--dur-corta) var(--ease-salida);
+}
+.toast[data-saliendo] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* ---- Vista simple (maestranza): claridad antes que efecto. Queda el fade de los diálogos y los toasts, el check
+   y la barra de avance; se apagan el escalonado, las elevaciones, el brillo y el crossfade de pantallas. ---- */
+[data-vista="SIMPLE"] dialog {
+  transform: none;
+}
+[data-vista="SIMPLE"] .escalonada > *,
+[data-vista="SIMPLE"] .entrada,
+[data-vista="SIMPLE"] .esqueleto::after {
+  animation: none;
+}
+html:has([data-vista="SIMPLE"])::view-transition-group(*),
+html:has([data-vista="SIMPLE"])::view-transition-old(*),
+html:has([data-vista="SIMPLE"])::view-transition-new(*) {
+  animation: none;
+}
+
+/* ---- prefers-reduced-motion: reduce apaga todo el movimiento no esencial (también las View Transitions). Los
+   cambios de estado siguen ocurriendo, pero sin animar. ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop,
+  *::details-content {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .esqueleto::after {
+    animation: none !important;
+  }
 }

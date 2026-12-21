@@ -36,11 +36,3 @@ export function Vacio({ children }: { children: ReactNode }) {
     <p className="mb-2.5 rounded-cc border-2 border-dashed border-borde bg-papel p-4 text-tinta-suave">{children}</p>
   );
 }
-
-export function Cargando({ texto = "Cargando…" }: { texto?: string }) {
-  return (
-    <p role="status" aria-live="polite" className="py-3 text-tinta-suave">
-      {texto}
-    </p>
-  );
-}

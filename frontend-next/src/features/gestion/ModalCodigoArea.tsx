@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada } from "@/components/ui/Campo";
+import { useAvisos } from "@/components/ui/Toast";
+import { despuesDeAnimar } from "@/lib/movimiento";
 import type { AreaDesbloqueada } from "@/lib/tipos";
 import { desbloquearArea, mensajeCodigo } from "./accesoArea";
 import { accesoAreaSchema } from "./schema";
@@ -41,6 +43,9 @@ type Props = PropsComunes &
  * Pide el código de acceso de un área. Diálogo nativo (showModal): el navegador se encarga de Esc y de dejar inerte
  * la página; el foco va al campo del código y Enter envía. Los errores se anuncian con una región aria-live. El
  * código lo valida el backend; acá no hay ningún código.
+ *
+ * Movimiento (app/globals.css): entra con fade + scale y el fondo se difumina; al cerrarse (Cancelar o Esc) espera a
+ * que termine la salida antes de avisar con alCerrar, para que la pantalla no lo desmonte a mitad de camino.
  */
 export function ModalCodigoArea(props: Props) {
   const { area, alCerrar, pista } = props;
@@ -54,6 +59,7 @@ export function ModalCodigoArea(props: Props) {
   const entrada = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const avisar = useAvisos();
 
   useEffect(() => {
     const d = dialogo.current;
@@ -77,7 +83,11 @@ export function ModalCodigoArea(props: Props) {
     setOcupado(true);
     try {
       if (props.alEnviarCodigo) await props.alEnviarCodigo(datos.data.codigo);
-      else props.alDesbloquear(await desbloquearArea(datos.data.sectorId, datos.data.codigo));
+      else {
+        const desbloqueo = await desbloquearArea(datos.data.sectorId, datos.data.codigo);
+        avisar(`Área desbloqueada: ${area.nombre}, en solo lectura`);
+        props.alDesbloquear(desbloqueo);
+      }
     } catch (err) {
       setError(mensajeCodigo(err));
     } finally {
@@ -89,7 +99,7 @@ export function ModalCodigoArea(props: Props) {
     <dialog
       ref={dialogo}
       aria-labelledby={idTitulo}
-      onClose={alCerrar}
+      onClose={() => despuesDeAnimar(dialogo.current, alCerrar)}
       className="m-auto w-[calc(100%-2rem)] max-w-[420px] rounded-[16px] border-2 border-pared-2 bg-papel p-5 text-tinta"
     >
       <h1 id={idTitulo} className="mb-1.5 text-[22px] leading-tight font-bold">

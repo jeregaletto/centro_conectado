@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Boton } from "@/components/ui/Boton";
 import { Campo, claseEntrada, claseTextarea, GrupoOpciones, Opcion } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
-import { Cargando, Mensaje, Vacio } from "@/components/ui/Mensaje";
+import { Esqueleto } from "@/components/ui/Esqueleto";
+import { Mensaje, Vacio } from "@/components/ui/Mensaje";
 import { Meta } from "@/components/ui/Tarjeta";
 import { useAvisos } from "@/components/ui/Toast";
 import { BarraAvance, Pestanas, Seccion } from "@/components/ui/Varios";
@@ -400,7 +401,7 @@ function Publicados({ publicaAvisos }: { publicaAvisos: boolean }) {
   };
 
   if (error) return <Mensaje tipo="error">{error}</Mensaje>;
-  if (!datos) return <Cargando />;
+  if (!datos) return <Esqueleto />;
   return (
     <>
       <Seccion titulo="Por vencer" id="t-por-vencer">
