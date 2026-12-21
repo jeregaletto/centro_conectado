@@ -20,6 +20,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PUERTO}`,
     locale: "es-AR",
     timezoneId: "America/Argentina/Buenos_Aires",
+    // Sin movimiento: las capturas salen estables y nada espera a una animación. tests/e2e/movimiento.spec.ts
+    // comprueba que con "reduce" no quedan transiciones activas (y, como control, que sin "reduce" sí las hay).
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
