@@ -12,6 +12,11 @@ test.describe("maestranza (vista simple, 390×844)", () => {
     const barra = page.getByRole("navigation", { name: "Navegación principal" });
     await expect(barra.getByRole("link")).toHaveText(["Inicio", "Mi puesto", "Pedidos", "Buzón"]);
     await expect(page.locator('[data-vista="SIMPLE"]')).toBeVisible();
+    // En Inicio, sin la grilla de accesos: solo el enlace a Mi cuenta (Pedidos y Buzón ya están en la barra;
+    // Publicar y Gestión no son para este rol).
+    await expect(page.getByRole("navigation", { name: "Accesos" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Mi cuenta/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Publicar|Gestión/ })).toHaveCount(0);
 
     // Objetivos táctiles de al menos 56 px y texto de al menos 19 px.
     const caja = await barra.getByRole("link", { name: "Mi puesto" }).boundingBox();

@@ -38,18 +38,20 @@ class AlcancePublicacionServiceTest {
     private static final long OTRA = 2L;
     private static final long USUARIO = 50L;
 
-    /** La facultad que habilita cada tipo, según el pedido. Eventos y reuniones van con las novedades. */
+    /** La facultad que habilita cada tipo, según el pedido. Eventos, reuniones y ateneos van con las novedades. */
     private static final Map<TipoPublicacion, FacultadPublicacion> FACULTAD_DEL_TIPO = Map.of(
             TipoPublicacion.CAMBIO_HORARIO, FacultadPublicacion.PUBLICA_CAMBIOS_HORARIO,
             TipoPublicacion.NOVEDAD, FacultadPublicacion.PUBLICA_NOVEDADES_Y_PROTOCOLOS,
             TipoPublicacion.EVENTO, FacultadPublicacion.PUBLICA_NOVEDADES_Y_PROTOCOLOS,
             TipoPublicacion.REUNION, FacultadPublicacion.PUBLICA_NOVEDADES_Y_PROTOCOLOS,
+            TipoPublicacion.ATENEO, FacultadPublicacion.PUBLICA_NOVEDADES_Y_PROTOCOLOS,
             TipoPublicacion.CAPACITACION, FacultadPublicacion.PUBLICA_CAPACITACIONES,
             TipoPublicacion.URGENTE, FacultadPublicacion.PUBLICA_URGENTES);
 
     /** Lo que publica un referente sin facultad, solo para su área. Nunca cambios de horario ni capacitaciones. */
     private static final Set<TipoPublicacion> DEL_REFERENTE = EnumSet.of(
-            TipoPublicacion.NOVEDAD, TipoPublicacion.URGENTE, TipoPublicacion.EVENTO, TipoPublicacion.REUNION);
+            TipoPublicacion.NOVEDAD, TipoPublicacion.URGENTE, TipoPublicacion.EVENTO, TipoPublicacion.REUNION,
+            TipoPublicacion.ATENEO);
 
     enum Destino { TODO_EL_CENTRO, SU_AREA, OTRA_AREA, AMBAS }
 
@@ -198,7 +200,8 @@ class AlcancePublicacionServiceTest {
                 Map.entry(TipoPublicacion.NOVEDAD, AlcancePublicacion.AREA),
                 Map.entry(TipoPublicacion.URGENTE, AlcancePublicacion.AREA),
                 Map.entry(TipoPublicacion.EVENTO, AlcancePublicacion.AREA),
-                Map.entry(TipoPublicacion.REUNION, AlcancePublicacion.AREA));
+                Map.entry(TipoPublicacion.REUNION, AlcancePublicacion.AREA),
+                Map.entry(TipoPublicacion.ATENEO, AlcancePublicacion.AREA));
     }
 
     @Test

@@ -6,7 +6,7 @@ import { erroresDeZod, repartirCampos } from "@/features/comun/formularios";
 import { crearUsuarioSchema } from "@/features/gestion/schema";
 import { cambiarPasswordSchema, loginSchema } from "@/features/login/schema";
 import { accionPedidoSchema, crearPedidoSchema } from "@/features/pedidos/schema";
-import { avisoSchema, eventoSchema, MENSAJE_SOLO_TU_SECTOR } from "@/features/publicar/schema";
+import { avisoSchema, eventoSchema, MENSAJE_RIGE_DESDE, MENSAJE_SOLO_TU_SECTOR } from "@/features/publicar/schema";
 
 const errores = (r: { success: boolean; error?: import("zod").ZodError }) => (r.error ? erroresDeZod(r.error) : {});
 
@@ -72,7 +72,15 @@ describe("reglas de dominio", () => {
     expect(accionPedidoSchema.safeParse({ accion: "RESUELTO", comentario: "" }).success).toBe(true);
   });
 
-  const aviso = { titulo: "t", cuerpo: "c", tipo: "NOVEDAD", fijado: false, requiereLectura: true, vigenteHasta: null };
+  const aviso = {
+    titulo: "t",
+    cuerpo: "c",
+    tipo: "NOVEDAD",
+    fijado: false,
+    requiereLectura: true,
+    vigenteHasta: null,
+    rigeDesde: null,
+  };
   const NEURO = 4;
   const KINESIOLOGIA = 5;
   const DEL_REFERENTE = { NOVEDAD: "AREA", URGENTE: "AREA", EVENTO: "AREA", REUNION: "AREA" } as const;
@@ -83,7 +91,19 @@ describe("reglas de dominio", () => {
     EVENTO: "CENTRO",
     CAPACITACION: "CENTRO",
     REUNION: "CENTRO",
+    ATENEO: "CENTRO",
   } as const;
+
+  it("un cambio de horario exige «Rige desde», con el mismo mensaje que el backend; los otros tipos no", () => {
+    const admin = avisoSchema({ porTipo: { CAMBIO_HORARIO: "CENTRO" }, sectorPropio: 1 });
+    expect(errores(admin.safeParse({ ...aviso, tipo: "CAMBIO_HORARIO", sectorIds: [] }))).toEqual({
+      rigeDesde: MENSAJE_RIGE_DESDE,
+    });
+    expect(MENSAJE_RIGE_DESDE).toBe("Indicá desde qué día rige el cambio de horario");
+    expect(admin.safeParse({ ...aviso, tipo: "CAMBIO_HORARIO", rigeDesde: "2026-12-28", sectorIds: [] }).success).toBe(true);
+    const direccion = avisoSchema({ porTipo: TODO, sectorPropio: 1 });
+    expect(direccion.safeParse({ ...aviso, sectorIds: [] }).success).toBe(true);
+  });
 
   it("el referente solo publica para su sector (campo sectorIds)", () => {
     const referente = avisoSchema({ porTipo: DEL_REFERENTE, sectorPropio: NEURO });

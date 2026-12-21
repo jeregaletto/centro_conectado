@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   accedeAPublicar,
   destinoInicial,
-  menuMas,
+  accesosInicio,
   menuPara,
   pestanaActiva,
   puedeGestionar,
@@ -56,17 +56,20 @@ describe("permisos", () => {
     expect(menuPara(maestranza)).toEqual(["inicio", "miPuesto", "pedidos", "buzon"]);
   });
 
-  it("el resto ve Inicio, Agenda, Pedidos, Buzón y Más", () => {
-    for (const x of [direccion, referente, profesional]) {
-      expect(menuPara(x)).toEqual(["inicio", "agenda", "pedidos", "buzon", "mas"]);
+  it("el resto ve la misma barra de 5: Inicio, Mi puesto, Agenda, Biblioteca y Equipo (sin «Más»)", () => {
+    for (const x of [direccion, referente, profesional, administracion, calidadSinFacultades]) {
+      expect(menuPara(x)).toEqual(["inicio", "miPuesto", "agenda", "biblioteca", "equipo"]);
     }
     expect(menuPara(null)).toEqual([]);
   });
 
-  it("Más según permisos", () => {
-    expect(menuMas(profesional)).toEqual(["miPuesto", "quien", "biblioteca"]);
-    expect(menuMas(referente)).toEqual(["gestion", "publicar", "miPuesto", "quien", "biblioteca"]);
-    expect(menuMas(direccion)).toEqual(["gestion", "publicar", "miPuesto", "quien", "biblioteca"]);
+  it("accesos de Inicio: Pedidos y Buzón siempre; Publicar y Gestión solo con permiso; Mi cuenta al final", () => {
+    expect(accesosInicio(profesional)).toEqual(["pedidos", "buzon", "mas"]);
+    expect(accesosInicio(referente)).toEqual(["pedidos", "buzon", "publicar", "gestion", "mas"]);
+    expect(accesosInicio(direccion)).toEqual(["pedidos", "buzon", "publicar", "gestion", "mas"]);
+    // Maestranza ya tiene Pedidos y Buzón en su barra de 4.
+    expect(accesosInicio(maestranza)).toEqual(["mas"]);
+    expect(accesosInicio(null)).toEqual([]);
   });
 
   it("publicar y gestionar", () => {
@@ -77,7 +80,7 @@ describe("permisos", () => {
 
   it("Publicar sale de lo que puede publicar (rol + facultades), no del rol", () => {
     expect(puedePublicar(administracion)).toBe(true);
-    expect(menuMas(administracion)).toEqual(["publicar", "miPuesto", "quien", "biblioteca"]);
+    expect(accesosInicio(administracion)).toEqual(["pedidos", "buzon", "publicar", "mas"]);
     expect(puedePublicar(profesional)).toBe(false);
     expect(accedeAPublicar(profesional)).toBe(false);
   });
@@ -95,14 +98,16 @@ describe("permisos", () => {
     expect(seccionesGestion(maestranza)).toEqual([]);
   });
 
-  it("pestaña activa de la barra", () => {
+  it("ítem activo de la barra: solo lo que está en la barra", () => {
     expect(pestanaActiva("/inicio", direccion)).toBe("inicio");
-    expect(pestanaActiva("/pedidos/12", direccion)).toBe("pedidos");
-    expect(pestanaActiva("/biblioteca", direccion)).toBe("mas");
-    expect(pestanaActiva("/mi-puesto", direccion)).toBe("mas");
+    expect(pestanaActiva("/biblioteca", direccion)).toBe("biblioteca");
+    expect(pestanaActiva("/mi-puesto", direccion)).toBe("miPuesto");
+    expect(pestanaActiva("/equipo", profesional)).toBe("equipo");
+    expect(pestanaActiva("/pedidos/12", direccion)).toBeNull();
+    expect(pestanaActiva("/pedidos/12", maestranza)).toBe("pedidos");
     expect(pestanaActiva("/mi-puesto", maestranza)).toBe("miPuesto");
     expect(pestanaActiva("/notificaciones", direccion)).toBeNull();
-    expect(pestanaActiva("/quien-es-quien", maestranza)).toBeNull();
+    expect(pestanaActiva("/equipo", maestranza)).toBeNull();
   });
 
   it("destino al entrar", () => {

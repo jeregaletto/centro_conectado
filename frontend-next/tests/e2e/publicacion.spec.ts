@@ -18,8 +18,8 @@ test.describe("cambios de horario por facultad", () => {
 
   test("Administración publica un cambio de horario para todo el Centro", async ({ page, browser }) => {
     await ingresar(page, "administracion");
-    await page.goto("/mas");
-    await page.getByRole("link", { name: /Publicar/ }).click();
+    // Publicar no está en la barra: se abre desde los accesos de Inicio, solo para quien tiene permiso.
+    await page.getByRole("navigation", { name: "Accesos" }).getByRole("link", { name: /^Publicar/ }).click();
     await expect(page).toHaveURL(/\/publicar/);
 
     // Solo lo que su facultad habilita: avisos de cambio de horario (sin pestaña Evento).
@@ -32,15 +32,31 @@ test.describe("cambios de horario por facultad", () => {
 
     await form.getByLabel("Título").fill(titulo);
     await form.getByLabel("Texto").fill("Desde el lunes, la recepción abre a las 7.");
+
+    // Un cambio de horario dice desde cuándo rige: sin la fecha, no se publica.
+    await form.getByRole("button", { name: "Publicar aviso" }).click();
+    await expect(form.getByLabel("Rige desde")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByText("Indicá desde qué día rige el cambio de horario")).toBeVisible();
+    const manana = await page.evaluate(() => {
+      const d = new Date(Date.now() + 24 * 3600 * 1000);
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(d);
+    });
+    await form.getByLabel("Rige desde").fill(manana);
     await form.getByRole("button", { name: "Publicar aviso" }).click();
     await expect(page.getByRole("status").getByText("Aviso publicado")).toBeVisible();
     await expect(page.getByRole("article").filter({ hasText: titulo }).first()).toBeVisible();
 
-    // Llega a todo el Centro: lo ve una persona de otra área.
+    // Llega a todo el Centro: lo ve una persona de otra área, en Inicio y en su Agenda el día que rige.
     const ctx = await browser.newContext();
     const otra = await ctx.newPage();
     await ingresar(otra, "kinesio");
     await expect(otra.getByRole("article").filter({ hasText: titulo })).toBeVisible();
+    await otra.goto("/agenda");
+    await otra.getByText("Todo el Centro", { exact: true }).click();
+    const entrada = otra.getByRole("article").filter({ hasText: titulo });
+    await expect(entrada).toContainText("Cambio de horario");
+    await expect(entrada).toContainText("Empieza a regir");
+    await expect(entrada.getByRole("link", { name: "Ver el aviso" })).toBeVisible();
     await ctx.close();
   });
 
