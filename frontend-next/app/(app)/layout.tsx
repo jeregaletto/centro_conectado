@@ -2,8 +2,8 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { ProveedorSesion } from "@/components/ProveedorSesion";
-import { BarraInferior } from "@/components/ui/BarraInferior";
 import { Cargando } from "@/components/ui/Mensaje";
+import { NavegacionPrincipal } from "@/components/ui/NavegacionPrincipal";
 import { usuarioActual } from "@/lib/api/servidor";
 
 /**
@@ -25,8 +25,9 @@ async function Marco({ children }: { children: ReactNode }) {
   if (!usuario.areaConfirmada) redirect("/elegir-area");
   return (
     <ProveedorSesion usuario={usuario}>
-      {children}
-      <BarraInferior />
+      {/* Desde lg la navegación es una columna a la izquierda: el contenido se corre su ancho. */}
+      <div className="lg:pl-60">{children}</div>
+      <NavegacionPrincipal />
     </ProveedorSesion>
   );
 }

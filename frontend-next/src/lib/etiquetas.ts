@@ -1,4 +1,5 @@
 import type { TonoChip } from "@/components/ui/Tarjeta";
+import type { NombreIcono } from "@/lib/iconos";
 import type {
   CategoriaDocumento,
   EstadoMensaje,
@@ -20,7 +21,25 @@ export const TIPO_AVISO: Record<TipoAviso, string> = {
 };
 export const TONO_AVISO: Record<TipoAviso, TonoChip> = { NOVEDAD: "neutro", CAMBIO_HORARIO: "alerta", URGENTE: "error" };
 
-export const TIPO_EVENTO: Record<TipoEvento, string> = { EVENTO: "Evento", CAPACITACION: "Capacitación", REUNION: "Reunión" };
+export const TIPO_EVENTO: Record<TipoEvento, string> = {
+  EVENTO: "Evento",
+  CAPACITACION: "Capacitación",
+  REUNION: "Reunión",
+  ATENEO: "Ateneo",
+};
+/** Color e ícono de cada tipo en la Agenda (el color nunca va solo: siempre con el nombre del tipo). */
+export const TONO_EVENTO: Record<TipoEvento, TonoChip> = {
+  EVENTO: "neutro",
+  CAPACITACION: "info",
+  REUNION: "ok",
+  ATENEO: "violeta",
+};
+export const ICONO_EVENTO: Record<TipoEvento, NombreIcono> = {
+  EVENTO: "calendario",
+  CAPACITACION: "libro",
+  REUNION: "personas",
+  ATENEO: "documento",
+};
 
 export const ESTADO_PEDIDO: Record<EstadoPedido, string> = {
   PENDIENTE: "Pendiente",

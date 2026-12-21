@@ -12,10 +12,11 @@ import { useAvisos } from "@/components/ui/Toast";
 import { BarraAvance, Seccion } from "@/components/ui/Varios";
 import { useAccion } from "@/features/comun/hooks";
 import { TarjetaAviso } from "@/features/avisos/TarjetaAviso";
+import { Accesos } from "@/features/inicio/Accesos";
 import { api } from "@/lib/api";
-import { plural } from "@/lib/etiquetas";
+import { plural, TIPO_EVENTO } from "@/lib/etiquetas";
 import { fechaLarga, hora } from "@/lib/fechas";
-import type { Aviso, Inicio } from "@/lib/tipos";
+import type { Aviso, Evento, Inicio } from "@/lib/tipos";
 import { useSesion, useUsuario } from "@/stores/usuario";
 
 /**
@@ -29,6 +30,11 @@ async function marcarAvisoLeido(id: number): Promise<{ aviso: Aviso; noLeidas: n
     .then((c) => c.noLeidas)
     .catch(() => null); // si falla, la campanita se corrige en su próximo refresco (60 s)
   return { aviso, noLeidas };
+}
+
+/** Clave única de una entrada de la agenda: los cambios de horario no tienen id de evento. */
+function claveEntrada(e: Evento): string {
+  return e.origen === "CAMBIO_HORARIO" ? `aviso-${e.avisoId}` : `evento-${e.id}`;
 }
 
 export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avisoResaltado: number | null }) {
@@ -95,7 +101,9 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
           </Link>
         )}
 
-        {inicio.pedidosPendientes > 0 && (
+        {!simple && <Accesos usuario={usuario} inicio={inicio} />}
+
+        {simple && inicio.pedidosPendientes > 0 && (
           <Tarjeta href="/pedidos" acento="senal">
             <TituloTarjeta>
               <span className="inline-flex items-center gap-2">
@@ -114,10 +122,15 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
         <Seccion titulo="Agenda de hoy" id="t-agenda">
           {inicio.agendaHoy.length ? (
             inicio.agendaHoy.map((e) => (
-              <Tarjeta key={e.id} href={`/agenda?evento=${e.id}`}>
+              <Tarjeta key={claveEntrada(e)} href={e.enlace ?? `/agenda?evento=${e.id}`}>
                 <TituloTarjeta>
-                  {hora(e.inicio)} · {e.titulo}
+                  {e.todoElDia ? "Desde hoy" : hora(e.inicio)} · {e.titulo}
                 </TituloTarjeta>
+                {e.origen === "CAMBIO_HORARIO" ? (
+                  <Meta>Cambio de horario · Tocá para ver el aviso</Meta>
+                ) : (
+                  e.tipo === "ATENEO" && <Meta>{TIPO_EVENTO.ATENEO}</Meta>
+                )}
                 {e.lugar && (
                   <Meta className="flex items-center gap-1">
                     <Icono nombre="lugar" className="size-4" /> {e.lugar}
@@ -142,7 +155,7 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
         </Seccion>
 
         {simple && (
-          // En la vista simple la barra no tiene "Más": desde acá se llega a la cuenta (cerrar sesión, contraseña).
+          // Vista simple: la barra conserva sus 4 botones; desde acá se llega a la cuenta (cerrar sesión, contraseña).
           <Tarjeta href="/mas" className="mt-6">
             <TituloTarjeta>
               <span className="inline-flex items-center gap-2">

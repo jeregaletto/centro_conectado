@@ -40,7 +40,7 @@ export function PantallaPublicar({ sectores, pestanaInicial }: { sectores: Secto
 
   return (
     <>
-      <Encabezado titulo="Publicar" subtitulo={subtitulo(usuario.publicacion ?? [], usuario.sector.nombre)} volver="/mas" />
+      <Encabezado titulo="Publicar" subtitulo={subtitulo(usuario.publicacion ?? [], usuario.sector.nombre)} volver="/inicio" />
       <Contenido>
         <Pestanas
           etiqueta="Qué publicar"
@@ -131,7 +131,16 @@ function Destinatarios({
   );
 }
 
-const CAMPOS_AVISO = ["titulo", "cuerpo", "tipo", "fijado", "requiereLectura", "vigenteHasta", "sectorIds"] as const;
+const CAMPOS_AVISO = [
+  "titulo",
+  "cuerpo",
+  "tipo",
+  "fijado",
+  "requiereLectura",
+  "vigenteHasta",
+  "rigeDesde",
+  "sectorIds",
+] as const;
 
 function FormAviso({
   sectores,
@@ -167,6 +176,7 @@ function FormAviso({
             fijado: marcado(d, "fijado"),
             requiereLectura: marcado(d, "requiereLectura"),
             vigenteHasta: vigencia ? finDelDia(vigencia) : null,
+            rigeDesde: tipo === "CAMBIO_HORARIO" ? texto(d, "rigeDesde") || null : null,
             sectorIds: numeros(d, "sectorIds"),
           },
           (v) => api.avisos.crear(v),
@@ -190,6 +200,16 @@ function FormAviso({
       <Campo nombre="titulo" etiqueta="Título" error={errores.titulo}>
         {(p) => <input {...p} maxLength={150} className={claseEntrada} />}
       </Campo>
+      {tipo === "CAMBIO_HORARIO" && (
+        <Campo
+          nombre="rigeDesde"
+          etiqueta="Rige desde"
+          error={errores.rigeDesde}
+          ayuda="Ese día aparece en la Agenda de los destinatarios, enlazado a este aviso."
+        >
+          {(p) => <input {...p} type="date" required aria-required="true" className={claseEntrada} />}
+        </Campo>
+      )}
       <Campo nombre="cuerpo" etiqueta="Texto" error={errores.cuerpo}>
         {(p) => <textarea {...p} maxLength={4000} className={claseTextarea} />}
       </Campo>

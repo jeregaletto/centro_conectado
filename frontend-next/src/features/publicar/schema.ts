@@ -5,6 +5,8 @@ import { mensajeNoPermitido, TIPOS_AVISO, TIPOS_EVENTO } from "@/lib/facultades"
 import type { AlcancePublicacion, TipoPublicacion } from "@/lib/tipos";
 
 export const MENSAJE_SOLO_TU_SECTOR = "Como referente solo podés publicar para tu sector";
+/** Mismo texto que AvisoService.MENSAJE_RIGE_DESDE del backend. */
+export const MENSAJE_RIGE_DESDE = "Indicá desde qué día rige el cambio de horario";
 
 /**
  * Qué puede publicar la persona y a quién (espejo de AlcancePublicacionService del backend): por cada tipo, CENTRO
@@ -39,9 +41,17 @@ export function avisoSchema(alcance: Alcance) {
       fijado: z.boolean(),
       requiereLectura: z.boolean(),
       vigenteHasta: z.string().nullable(),
+      rigeDesde: z.string().nullable(),
       sectorIds: ids,
     })
-    .superRefine(validarAlcance(alcance));
+    .superRefine((v, ctx) => {
+      validarAlcance(alcance)(v, ctx);
+      // Un cambio de horario dice desde cuándo rige: la Agenda lo muestra ese día. Si no puede publicarlo, ese
+      // es el error (como el 403 del backend, que llega antes que la validación).
+      if (v.tipo === "CAMBIO_HORARIO" && alcance.porTipo.CAMBIO_HORARIO && !v.rigeDesde) {
+        ctx.addIssue({ code: "custom", path: ["rigeDesde"], message: MENSAJE_RIGE_DESDE });
+      }
+    });
 }
 
 /** GuardarEventoRequest */

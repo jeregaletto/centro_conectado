@@ -52,7 +52,7 @@ export function Acciones({ children }: { children: ReactNode }) {
   return <div className="mt-3 flex flex-wrap gap-2">{children}</div>;
 }
 
-export type TonoChip = "neutro" | "error" | "alerta" | "ok" | "info" | "apagado";
+export type TonoChip = "neutro" | "error" | "alerta" | "ok" | "info" | "apagado" | "violeta";
 
 const TONOS: Record<TonoChip, string> = {
   neutro: "bg-pared text-tinta",
@@ -61,6 +61,7 @@ const TONOS: Record<TonoChip, string> = {
   ok: "bg-ok-fondo text-ok",
   info: "bg-info-fondo text-info",
   apagado: "bg-pared-2 text-tinta-suave",
+  violeta: "bg-[#EFE8F7] text-[#5B3A8C]",
 };
 
 export function Chip({ tono = "neutro", children }: { tono?: TonoChip; children: ReactNode }) {

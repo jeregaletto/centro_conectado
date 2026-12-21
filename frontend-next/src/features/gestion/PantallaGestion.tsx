@@ -23,7 +23,7 @@ export function PantallaGestion({ secciones, inicial, sectores }: Props) {
   const [activa, setActiva] = useState(inicial);
   return (
     <>
-      <Encabezado titulo="Gestión" subtitulo={`${usuario.rolEtiqueta} · ${usuario.sector.nombre}`} volver="/mas" />
+      <Encabezado titulo="Gestión" subtitulo={`${usuario.rolEtiqueta} · ${usuario.sector.nombre}`} volver="/inicio" />
       <Contenido>
         {secciones.length > 1 && (
           <Pestanas

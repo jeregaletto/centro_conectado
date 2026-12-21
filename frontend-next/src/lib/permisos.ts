@@ -12,7 +12,7 @@ export type ClavePantalla =
   | "miPuesto"
   | "pedidos"
   | "buzon"
-  | "quien"
+  | "equipo"
   | "biblioteca"
   | "publicar"
   | "gestion"
@@ -23,7 +23,7 @@ export interface Pantalla {
   etiqueta: string;
   href: string;
   icono: NombreIcono;
-  /** Texto corto para el menú "Más". */
+  /** Texto corto para los accesos de Inicio. */
   ayuda?: string;
 }
 
@@ -31,13 +31,13 @@ export const PANTALLAS: Record<ClavePantalla, Pantalla> = {
   inicio: { etiqueta: "Inicio", href: "/inicio", icono: "casa" },
   agenda: { etiqueta: "Agenda", href: "/agenda", icono: "calendario" },
   miPuesto: { etiqueta: "Mi puesto", href: "/mi-puesto", icono: "check", ayuda: "Tus tareas de hoy" },
-  pedidos: { etiqueta: "Pedidos", href: "/pedidos", icono: "flechas" },
-  buzon: { etiqueta: "Buzón", href: "/buzon", icono: "buzon" },
-  quien: { etiqueta: "Quién es quién", href: "/quien-es-quien", icono: "personas", ayuda: "Contactos y a quién acudir" },
+  pedidos: { etiqueta: "Pedidos", href: "/pedidos", icono: "flechas", ayuda: "Entre áreas, con plazo" },
+  buzon: { etiqueta: "Buzón", href: "/buzon", icono: "buzon", ayuda: "Quejas y sugerencias, con opción anónima" },
+  equipo: { etiqueta: "Equipo", href: "/equipo", icono: "personas", ayuda: "Organigrama, directorio y a quién acudir" },
   biblioteca: { etiqueta: "Biblioteca", href: "/biblioteca", icono: "libro", ayuda: "Protocolos y manuales" },
   publicar: { etiqueta: "Publicar", href: "/publicar", icono: "mas", ayuda: "Avisos y eventos" },
   gestion: { etiqueta: "Gestión", href: "/gestion", icono: "panel", ayuda: "Buzón, tareas, pedidos y usuarios" },
-  mas: { etiqueta: "Más", href: "/mas", icono: "menu" },
+  mas: { etiqueta: "Mi cuenta", href: "/mas", icono: "menu", ayuda: "Notificaciones, contraseña y cerrar sesión" },
   notificaciones: { etiqueta: "Notificaciones", href: "/notificaciones", icono: "campana" },
 };
 
@@ -103,35 +103,39 @@ export function puedeGestionar(u: ConPermisos): boolean {
 
 type ConVista = Pick<UsuarioActual, "vista" | "permisos"> | null | undefined;
 
-/** Barra inferior. Maestranza (vista SIMPLE): 4 botones grandes, sin submenús. */
+/**
+ * Navegación principal: 5 ítems fijos en la vista completa, iguales para todos los roles. Maestranza (vista SIMPLE)
+ * conserva sus 4 botones grandes. Pedidos, Buzón, Publicar, Gestión y Mi cuenta se abren desde Inicio.
+ */
 export function menuPara(u: ConVista): ClavePantalla[] {
   if (!u) return [];
   if (u.vista === "SIMPLE") return ["inicio", "miPuesto", "pedidos", "buzon"];
-  return ["inicio", "agenda", "pedidos", "buzon", "mas"];
+  return ["inicio", "miPuesto", "agenda", "biblioteca", "equipo"];
 }
 
-/** Lo que va dentro de "Más" según permisos. */
-export function menuMas(u: ConPublicacion): ClavePantalla[] {
-  const items: ClavePantalla[] = ["miPuesto", "quien", "biblioteca"];
-  if (accedeAPublicar(u)) items.unshift("publicar");
-  if (puedeGestionar(u)) items.unshift("gestion");
-  return items;
-}
+type ConVistaYPublicacion = Pick<UsuarioActual, "vista" | "permisos" | "publicacion"> | null | undefined;
 
 /**
- * Pestaña de la barra que se marca como activa para una ruta.
- * Lo que no está en la barra (Biblioteca, Gestión...) marca "Más" si la barra lo tiene.
+ * Accesos de Inicio a lo que no está en la barra. Publicar y Gestión, solo para quien tiene permiso (según
+ * GET /auth/me); en la vista simple, Pedidos y Buzón ya están en la barra.
  */
+export function accesosInicio(u: ConVistaYPublicacion): ClavePantalla[] {
+  if (!u) return [];
+  const accesos: ClavePantalla[] = u.vista === "SIMPLE" ? [] : ["pedidos", "buzon"];
+  if (accedeAPublicar(u)) accesos.push("publicar");
+  if (puedeGestionar(u)) accesos.push("gestion");
+  accesos.push("mas");
+  return accesos;
+}
+
+/** Ítem de la barra que se marca con aria-current para una ruta; null si la pantalla no está en la barra. */
 export function pestanaActiva(pathname: string, u: ConVista): ClavePantalla | null {
   const barra = menuPara(u);
-  const clave = (Object.keys(PANTALLAS) as ClavePantalla[]).find((k) => {
+  const clave = barra.find((k) => {
     const href = PANTALLAS[k].href;
     return pathname === href || pathname.startsWith(href + "/");
   });
-  if (!clave) return null;
-  if (barra.includes(clave)) return clave;
-  if (clave === "notificaciones") return null;
-  return barra.includes("mas") ? "mas" : null;
+  return clave ?? null;
 }
 
 /** Adónde va cada persona al entrar. */

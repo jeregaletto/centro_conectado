@@ -17,7 +17,7 @@ export function ProveedorSesion({ usuario, children }: { usuario: UsuarioActual;
   return (
     <StoreSesionContext value={store}>
       <ProveedorAvisos>
-        <div data-vista={usuario.vista} data-rol={usuario.rol} style={estilo} className="min-h-dvh pb-28 simple:pb-32">
+        <div data-vista={usuario.vista} data-rol={usuario.rol} style={estilo} className="min-h-dvh pb-28 simple:pb-32 lg:pb-8 lg:simple:pb-8">
           {children}
         </div>
       </ProveedorAvisos>
