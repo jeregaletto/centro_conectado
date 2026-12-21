@@ -75,23 +75,45 @@ describe("reglas de dominio", () => {
   const aviso = { titulo: "t", cuerpo: "c", tipo: "NOVEDAD", fijado: false, requiereLectura: true, vigenteHasta: null };
   const NEURO = 4;
   const KINESIOLOGIA = 5;
+  const DEL_REFERENTE = { NOVEDAD: "AREA", URGENTE: "AREA", EVENTO: "AREA", REUNION: "AREA" } as const;
+  const TODO = {
+    NOVEDAD: "CENTRO",
+    CAMBIO_HORARIO: "CENTRO",
+    URGENTE: "CENTRO",
+    EVENTO: "CENTRO",
+    CAPACITACION: "CENTRO",
+    REUNION: "CENTRO",
+  } as const;
 
   it("el referente solo publica para su sector (campo sectorIds)", () => {
-    const referente = avisoSchema({ general: false, sectorPropio: NEURO });
+    const referente = avisoSchema({ porTipo: DEL_REFERENTE, sectorPropio: NEURO });
     expect(referente.safeParse({ ...aviso, sectorIds: [NEURO] }).success).toBe(true);
     expect(referente.safeParse({ ...aviso, sectorIds: [] }).success).toBe(true);
     expect(errores(referente.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA] }))).toEqual({ sectorIds: MENSAJE_SOLO_TU_SECTOR });
   });
 
+  it("un tipo sin facultad: el mismo mensaje que PublicacionNoPermitidaException", () => {
+    const referente = avisoSchema({ porTipo: DEL_REFERENTE, sectorPropio: NEURO });
+    expect(errores(referente.safeParse({ ...aviso, tipo: "CAMBIO_HORARIO", sectorIds: [NEURO] }))).toEqual({
+      tipo: "No podés publicar «Cambio de horario». Lo habilita la facultad «Publica cambios de horario», que asigna Gestión.",
+    });
+  });
+
+  it("con la facultad, ese tipo va a cualquier área aunque sea referente", () => {
+    const conUrgentes = avisoSchema({ porTipo: { ...DEL_REFERENTE, URGENTE: "CENTRO" }, sectorPropio: NEURO });
+    expect(conUrgentes.safeParse({ ...aviso, tipo: "URGENTE", sectorIds: [KINESIOLOGIA] }).success).toBe(true);
+    expect(errores(conUrgentes.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA] }))).toEqual({ sectorIds: MENSAJE_SOLO_TU_SECTOR });
+  });
+
   it("Dirección publica para cualquier sector o todo el Centro", () => {
-    const direccion = avisoSchema({ general: true, sectorPropio: 1 });
+    const direccion = avisoSchema({ porTipo: TODO, sectorPropio: 1 });
     expect(direccion.safeParse({ ...aviso, sectorIds: [KINESIOLOGIA, NEURO] }).success).toBe(true);
     expect(direccion.safeParse({ ...aviso, sectorIds: [] }).success).toBe(true);
   });
 
   it("un evento termina después de empezar", () => {
     const base = { titulo: "t", descripcion: null, tipo: "REUNION", lugar: null, recordatorioMinutos: 60, sectorIds: [] };
-    const s = eventoSchema({ general: true, sectorPropio: 1 });
+    const s = eventoSchema({ porTipo: TODO, sectorPropio: 1 });
     expect(errores(s.safeParse({ ...base, inicio: "2026-11-14T10:00", fin: "2026-11-14T09:00" }))).toEqual({
       fin: "El evento tiene que terminar después de empezar",
     });
