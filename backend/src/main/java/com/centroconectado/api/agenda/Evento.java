@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.centroconectado.api.usuarios.Rol;
 import com.centroconectado.api.usuarios.Sector;
 import com.centroconectado.api.usuarios.Usuario;
 
@@ -61,6 +62,10 @@ public class Evento {
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
 
+    /** Solo para el equipo de gestión (referentes y Dirección), sin importar el área. */
+    @Column(name = "solo_referentes", nullable = false)
+    private boolean soloReferentes;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "evento_sectores",
             joinColumns = @JoinColumn(name = "evento_id"),
@@ -83,7 +88,11 @@ public class Evento {
         this.creadoEn = creadoEn;
     }
 
-    public boolean esVisiblePara(Long sectorId) {
+    /** La misma regla que {@code EventoRepository.findVisiblesEntre} con alcance CENTRO. */
+    public boolean esVisiblePara(Long sectorId, Rol rol) {
+        if (soloReferentes && !EquipoDeGestion.incluye(rol)) {
+            return false;
+        }
         return sectores.isEmpty() || sectores.stream().anyMatch(s -> s.getId().equals(sectorId));
     }
 
@@ -107,6 +116,8 @@ public class Evento {
     public Usuario getAutor() { return autor; }
     public LocalDateTime getCreadoEn() { return creadoEn; }
     public Set<Sector> getSectores() { return sectores; }
+    public boolean isSoloReferentes() { return soloReferentes; }
+    public void setSoloReferentes(boolean soloReferentes) { this.soloReferentes = soloReferentes; }
 
     public void reemplazarSectores(Set<Sector> nuevos) {
         sectores.clear();

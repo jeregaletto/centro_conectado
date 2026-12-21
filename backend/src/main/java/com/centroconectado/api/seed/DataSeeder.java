@@ -5,8 +5,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
@@ -75,6 +77,8 @@ import com.centroconectado.api.usuarios.UsuarioRepository;
 public class DataSeeder implements ApplicationRunner {
 
     public static final String PASSWORD_DEMO = "Centro2026!";
+    /** Cuántos miércoles de reunión del equipo de gestión carga el seed (la Agenda no tiene recurrencia). */
+    public static final int SEMANAS_REUNION_GESTION = 8;
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     /** Descripción de las tareas de ejemplo: no son tareas reales del Centro. */
     private static final String MUESTRA = "Tarea de muestra de la demo.";
@@ -211,7 +215,15 @@ public class DataSeeder implements ApplicationRunner {
                 "Desde el lunes el primer turno de la mañana empieza a las 7:30 en lugar de las 8:00.",
                 TipoAviso.CAMBIO_HORARIO, false, true, refNeuro, ahora.minusHours(5), ahora.plusDays(10));
         horario.reemplazarSectores(Set.of(neuro));
+        horario.setRigeDesde(hoy.with(TemporalAdjusters.next(DayOfWeek.MONDAY)));
         avisoRepository.save(horario);
+
+        // Cambio de horario para todo el Centro (lo publica Administración, con su facultad): rige mañana.
+        Aviso horarioRecepcion = new Aviso("Recepción abre a las 7:00",
+                "Desde mañana la recepción abre a las 7:00 en lugar de las 7:30. El cierre sigue a las 20:00.",
+                TipoAviso.CAMBIO_HORARIO, false, false, admin, ahora.minusHours(3), ahora.plusDays(7));
+        horarioRecepcion.setRigeDesde(hoy.plusDays(1));
+        avisoRepository.save(horarioRecepcion);
 
         Aviso urgenteMae = new Aviso("Corte de agua 14 a 16 h",
                 "Mantenimiento de tanque. Reprogramar limpieza de baños del primer piso para después de las 16 h.",
@@ -236,6 +248,22 @@ public class DataSeeder implements ApplicationRunner {
         eventoRepository.save(new Evento("Desayuno de bienvenida", "Recibimos a las personas que ingresaron este mes.",
                 TipoEvento.EVENTO, "Sala de descanso", hoy.plusDays(2).atTime(9, 0), hoy.plusDays(2).atTime(10, 0),
                 1440, direccion, ahora));
+        Evento ateneo = new Evento("Ateneo: novedades en rehabilitación de la marcha",
+                "Presentación del equipo y discusión abierta. Sin datos de pacientes.", TipoEvento.ATENEO,
+                "SUM", hoy.plusDays(3).atTime(13, 0), hoy.plusDays(3).atTime(14, 0), 60, refNeuro, ahora);
+        ateneo.reemplazarSectores(Set.of(neuro));
+        eventoRepository.save(ateneo);
+        // Reunión semanal del equipo de gestión: los miércoles, solo para referentes y Dirección. La Agenda no
+        // tiene recurrencia: el seed carga las próximas semanas.
+        LocalDate miercoles = hoy.with(TemporalAdjusters.nextOrSame(DayOfWeek.WEDNESDAY));
+        for (int semana = 0; semana < SEMANAS_REUNION_GESTION; semana++) {
+            LocalDate dia = miercoles.plusWeeks(semana);
+            Evento gestion = new Evento("Reunión del equipo de gestión",
+                    "Jefaturas de sección y Dirección: pedidos entre áreas, novedades y agenda de la semana.",
+                    TipoEvento.REUNION, "Sala de reuniones", dia.atTime(8, 30), dia.atTime(9, 30), 30, direccion, ahora);
+            gestion.setSoloReferentes(true);
+            eventoRepository.save(gestion);
+        }
 
         // --- Mi puesto ---
         // Maestranza, con íconos grandes (vista simple).
@@ -306,6 +334,9 @@ public class DataSeeder implements ApplicationRunner {
         doc("Manual de inducción", "Todo lo que necesitás saber en tu primera semana.", CategoriaDocumento.MANUAL_INDUCCION, null, comunicacion, ahora, 120);
         doc("Reglamento interno básico", "Horarios, licencias y uso de espacios.", CategoriaDocumento.REGLAMENTO, null, direccion, ahora, 120, "3.2");
         doc("Misión, visión y valores", null, CategoriaDocumento.INSTITUCIONAL, null, direccion, ahora, 120);
+        // Nuevo, fuera del corpus del asistente: el texto va en la descripción y no se indexa (sin embeddings nuevos).
+        doc("Valores del Centro", textoInstitucional("valores-del-centro"), CategoriaDocumento.INSTITUCIONAL, null,
+                direccion, ahora, 365);
         doc("Kit de bienvenida", "Plano, contactos y primeros pasos.", CategoriaDocumento.KIT_BIENVENIDA, null, comunicacion, ahora, 120);
         doc("Protocolo de higiene de manos", "Los 5 momentos.", CategoriaDocumento.PROTOCOLO, null, comunicacion, ahora, 2, "2.0"); // vence pronto: demo de "por vencer"
         doc("Plan de evacuación ante incendio", "Alarma, roles y punto de encuentro.", CategoriaDocumento.PROTOCOLO, null, direccion, ahora, 120, "1.4");
@@ -321,17 +352,15 @@ public class DataSeeder implements ApplicationRunner {
         doc("Manual del sistema de turnos anterior", "Reemplazado por el sistema actual.", CategoriaDocumento.MANUAL_INDUCCION, null, comunicacion, ahora, 120)
                 .setActivo(false);
 
-        // --- A quién acudir: la tabla del PDF de indicaciones, más dos filas a confirmar con el Centro ---
+        // --- A quién acudir: la tabla del PDF de indicaciones (6 filas) ---
         aQuienAcudirRepository.save(new AQuienAcudir("Cambio de horario o de turno", null, adm, admin, 1));
         aQuienAcudirRepository.save(new AQuienAcudir("Duda sobre un protocolo", null, s.get("CALIDAD"), comunicacion, 2));
-        aQuienAcudirRepository.save(new AQuienAcudir("Capacitación o docencia", null, s.get("DICAD"), null, 3));
+        aQuienAcudirRepository.save(new AQuienAcudir("Capacitación o docencia", null, s.get("DICAD"), docencia, 3));
         aQuienAcudirRepository.save(new AQuienAcudir("Una sala o un equipo que no funciona", "Hacé un pedido a Mantenimiento", mae, refMae, 4));
-        aQuienAcudirRepository.save(new AQuienAcudir("Una inquietud sobre el trabajo",
-                "Hablalo con tu jefe o jefa, o con el referente de tu área (lo ves en Mi puesto)", s.get("SUBGERENCIA"), null, 5));
-        aQuienAcudirRepository.save(new AQuienAcudir("Una queja o sugerencia", "Escribí en el Buzón de la app, con opción anónima",
-                s.get("CALIDAD"), null, 6));
-        aQuienAcudirRepository.save(new AQuienAcudir("Turnos de pacientes", "A confirmar con el Centro", adm, admin, 7));
-        aQuienAcudirRepository.save(new AQuienAcudir("Problemas con la app o con tu usuario", null, s.get("CALIDAD"), comunicacion, 8));
+        aQuienAcudirRepository.save(AQuienAcudir.alAreaPropia("Una inquietud sobre el trabajo",
+                "Hablalo con tu jefe o jefa, o con el referente de tu área", "Tu jefe o referente de área", 5));
+        aQuienAcudirRepository.save(AQuienAcudir.aPantalla("Una queja o sugerencia",
+                "Escribí en el Buzón de la app, con opción anónima", "Buzón", "/buzon", 6));
 
         completarCodigosDeAcceso();
         log.info("Seed de demo cargado. Usuarios: direccion, comunicacion, referente.neuro, terapista, kinesio, "
@@ -433,6 +462,16 @@ public class DataSeeder implements ApplicationRunner {
             d.setIndexacion(EstadoIndexacion.PENDIENTE, null);
         });
         return documentoRepository.save(d);
+    }
+
+    /** Texto corto de un archivo de seed/institucional (va en la descripción del documento, no se indexa). */
+    private static String textoInstitucional(String nombre) {
+        ClassPathResource recurso = new ClassPathResource("seed/institucional/" + nombre + ".txt");
+        try {
+            return recurso.getContentAsString(StandardCharsets.UTF_8).strip();
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer el texto institucional " + nombre, e);
+        }
     }
 
     private static Optional<String> textoDeDemo(String slug) {

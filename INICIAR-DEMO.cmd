@@ -17,7 +17,13 @@ if not defined DB_PUERTO_HOST set "DB_PUERTO_HOST=5433"
 set "CONTENEDOR=centro-conectado-db"
 set "JAR=target\centro-conectado-api-0.1.0.jar"
 set "SPRING_PROFILES_ACTIVE=postgres"
-set "DB_URL=jdbc:postgresql://localhost:%DB_PUERTO_HOST%/centro_conectado"
+REM DB_NOMBRE: base de la demo dentro del contenedor. La vigente es centro_conectado_paso3 (sembrada con el modelo
+REM del paso 3: 20 áreas, terapista, docencia, Agenda y Valores). Para otra:   set DB_NOMBRE=<nombre>   antes de
+REM correr este script. Si la base no existe, se crea vacía y el backend la llena con el seed al arrancar (la primera
+REM vez vectoriza los documentos con Gemini).
+if not defined DB_NOMBRE set "DB_NOMBRE=centro_conectado_paso3"
+echo %DB_NOMBRE%| findstr /r /x "[a-z0-9_]*" >nul || goto :nombre_invalido
+set "DB_URL=jdbc:postgresql://localhost:%DB_PUERTO_HOST%/%DB_NOMBRE%"
 REM OPCIONES_JAVA: opciones extra para la JVM del backend (vacía por defecto).
 REM OPCIONAL: solo si tu antivirus inspecciona HTTPS (por ejemplo, Avast o AVG con "Escaneo HTTPS"). El antivirus
 REM reemplaza el certificado de Google por uno propio; Windows confia en el, pero Java no, y las llamadas a Gemini
@@ -70,6 +76,18 @@ ping -n 3 127.0.0.1 >nul
 goto :esperar_base
 :base_lista
 echo        La base responde en localhost:%DB_PUERTO_HOST%
+REM Crea la base de la demo si falta (nunca borra ni vacía una existente).
+set "EXISTE="
+for /f %%e in ('docker exec %CONTENEDOR% psql -U centro -d postgres -tAc "select 1 from pg_database where datname = '%DB_NOMBRE%'" 2^>nul') do set "EXISTE=%%e"
+if not "%EXISTE%"=="1" (
+    echo        Creando la base %DB_NOMBRE% ^(el seed la llena al arrancar el backend^)...
+    docker exec %CONTENEDOR% createdb -U centro %DB_NOMBRE%
+    if errorlevel 1 goto :error_crear_base
+    REM Solo en esta corrida: la base está vacía y hay que sembrarla, aunque la configuración del backend apague el
+    REM seed (la variable de entorno tiene prioridad). En las corridas siguientes manda esa configuración.
+    set "APP_SEED=true"
+)
+echo        Base de la demo: %DB_NOMBRE%
 echo.
 
 REM ----- 3. Backend: compilar si hace falta -----
@@ -171,10 +189,11 @@ echo    terapista, referente.neuro    Neurorehabilitación Adultos
 echo    kinesio, referente.trauma     Traumatología
 echo    maestranza, referente.mae     Mantenimiento
 echo    administracion                Administración
+echo    docencia                      DICAD, publica capacitaciones
 echo    ingresante                    primer ingreso: confirma su área
 echo    direccion, comunicacion       ven todo
 echo.
-echo  El asistente está en Más ^> Biblioteca. Documentos ficticios: nunca escribas datos de pacientes.
+echo  El asistente está en Biblioteca. Documentos ficticios: nunca escribas datos de pacientes.
 echo  Para detener: cerrá las ventanas del backend y del frontend, y después:
 echo    docker compose -f backend\docker-compose.yml stop
 echo.
@@ -238,6 +257,14 @@ goto :fallo
 :base_no_responde
 echo.
 echo  ERROR: la base no respondió en localhost:%DB_PUERTO_HOST% en 2 minutos. Mirá:  docker logs %CONTENEDOR%
+goto :fallo
+:nombre_invalido
+echo.
+echo  ERROR: DB_NOMBRE solo admite minúsculas, números y guion bajo (valor actual: "%DB_NOMBRE%").
+goto :fallo
+:error_crear_base
+echo.
+echo  ERROR: no se pudo crear la base %DB_NOMBRE% en el contenedor %CONTENEDOR%. Mirá:  docker logs %CONTENEDOR%
 goto :fallo
 :error_compilar_backend
 echo.

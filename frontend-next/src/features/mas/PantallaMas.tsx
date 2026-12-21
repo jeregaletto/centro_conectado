@@ -10,7 +10,6 @@ import { Seccion } from "@/components/ui/Varios";
 import { cerrarSesion } from "@/features/login/sesion";
 import { mensajeAmigable } from "@/lib/api/errores";
 import type { NombreIcono } from "@/lib/iconos";
-import { menuMas, PANTALLAS } from "@/lib/permisos";
 import { useUsuario } from "@/stores/usuario";
 
 const CLASE_BALDOSA =
@@ -26,6 +25,7 @@ function Baldosa({ icono, titulo, ayuda }: { icono: NombreIcono; titulo: string;
   );
 }
 
+/** Mi cuenta (ruta /mas, se abre desde Inicio): notificaciones, contraseña y cerrar sesión. */
 export function PantallaMas() {
   const usuario = useUsuario();
   const [error, setError] = useState<string | null>(null);
@@ -47,22 +47,13 @@ export function PantallaMas() {
   return (
     <>
       <Encabezado
+        antetitulo="Mi cuenta"
         titulo={`${usuario.nombre} ${usuario.apellido}`}
         subtitulo={[usuario.rolEtiqueta, usuario.puesto, usuario.sector.nombre].filter(Boolean).join(" · ")}
+        volver="/inicio"
       />
       <Contenido>
-        <nav aria-label="Más secciones" className="grid grid-cols-2 gap-2.5">
-          {menuMas(usuario).map((clave) => {
-            const p = PANTALLAS[clave];
-            return (
-              <Link key={clave} href={p.href} className={CLASE_BALDOSA}>
-                <Baldosa icono={p.icono} titulo={p.etiqueta} ayuda={p.ayuda} />
-              </Link>
-            );
-          })}
-        </nav>
-
-        <Seccion titulo="Mi cuenta" id="t-cuenta">
+        <Seccion titulo="Tu cuenta" id="t-cuenta">
           <Mensaje tipo="error">{error}</Mensaje>
           <div className="grid grid-cols-2 gap-2.5">
             <Link href="/notificaciones" className={CLASE_BALDOSA}>

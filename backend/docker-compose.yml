@@ -17,7 +17,9 @@ services:
       # y reusar los datos podría dejar índices inconsistentes. El volumen viejo (centro_pgdata) queda intacto.
       - centro_pgdata_pgvector:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U centro -d centro_conectado"]
+      # Contra la base de mantenimiento, que siempre existe: la de la demo es configurable (DB_NOMBRE en
+      # INICIAR-DEMO.cmd) y la vieja centro_conectado ya no está.
+      test: ["CMD-SHELL", "pg_isready -U centro -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 10

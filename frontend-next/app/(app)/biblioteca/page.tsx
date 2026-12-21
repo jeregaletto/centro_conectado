@@ -12,7 +12,7 @@ export default async function PaginaBiblioteca({ searchParams }: PageProps<"/bib
     cargar((api) => api.biblioteca.listar()),
     cargar((api) => api.directorio.sectores()),
   ]);
-  if (!docs.ok) return <ErrorPantalla titulo="Biblioteca" error={docs.error} volver="/mas" />;
+  if (!docs.ok) return <ErrorPantalla titulo="Biblioteca" error={docs.error} />;
   return (
     <PantallaBiblioteca
       documentosIniciales={docs.datos}

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.centroconectado.api.agenda.AgendaService;
+import com.centroconectado.api.agenda.AlcanceAgenda;
 import com.centroconectado.api.agenda.dto.EventoDto;
 import com.centroconectado.api.avisos.AvisoService;
 import com.centroconectado.api.avisos.dto.AvisoDto;
@@ -67,7 +68,7 @@ public class ResumenSemanalService {
                 .limit(5)
                 .map(AvisoDto::titulo)
                 .toList();
-        List<EventoDto> agenda = agendaService.listar(u, lunes, domingo);
+        List<EventoDto> agenda = agendaService.listar(u, lunes, domingo, AlcanceAgenda.CENTRO);
         Long buzon = u.tiene(Permiso.GESTIONAR_BUZON) ? buzonService.sinResponder() : null;
 
         return new ResumenSemanalDto(lunes, domingo, nuevos.size(), destacados, agenda,

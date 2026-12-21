@@ -69,8 +69,16 @@ export const BASE_COMPLETA = [
   "Escribir al buzón, con opción anónima",
 ];
 
-const TIPOS: readonly TipoPublicacion[] = ["NOVEDAD", "CAMBIO_HORARIO", "URGENTE", "EVENTO", "CAPACITACION", "REUNION"];
-const DEL_REFERENTE: readonly TipoPublicacion[] = ["NOVEDAD", "URGENTE", "EVENTO", "REUNION"];
+const TIPOS: readonly TipoPublicacion[] = [
+  "NOVEDAD",
+  "CAMBIO_HORARIO",
+  "URGENTE",
+  "EVENTO",
+  "CAPACITACION",
+  "REUNION",
+  "ATENEO",
+];
+const DEL_REFERENTE: readonly TipoPublicacion[] = ["NOVEDAD", "URGENTE", "EVENTO", "REUNION", "ATENEO"];
 
 /**
  * Espejo de ReglasPublicacion.java, solo para la vista previa sin servidor (con servidor lo calcula el backend):

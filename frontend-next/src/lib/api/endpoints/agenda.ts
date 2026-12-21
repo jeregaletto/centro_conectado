@@ -1,9 +1,13 @@
 import { qs, type Http } from "../client";
-import type { Evento, Fecha, GuardarEventoRequest } from "@/lib/tipos";
+import type { AlcanceAgenda, Evento, Fecha, GuardarEventoRequest } from "@/lib/tipos";
 
 export const agenda = (http: Http) => ({
-  /** El backend acepta rangos de hasta 92 días; sin parámetros trae de hoy a 7 días. */
-  listar: (desde?: Fecha, hasta?: Fecha) => http.pedir<Evento[]>("GET", "/agenda" + qs({ desde, hasta })),
+  /**
+   * El backend acepta rangos de hasta 92 días; sin parámetros trae de hoy a 7 días. El filtro lo aplica el backend:
+   * SECTOR (por defecto) = lo dirigido a tu área; CENTRO = además, lo general. Nunca lo de otras áreas.
+   */
+  listar: (desde?: Fecha, hasta?: Fecha, alcance?: AlcanceAgenda) =>
+    http.pedir<Evento[]>("GET", "/agenda" + qs({ desde, hasta, alcance })),
   hoy: () => http.pedir<Evento[]>("GET", "/agenda/hoy"),
   obtener: (id: number) => http.pedir<Evento>("GET", `/agenda/${id}`),
   crear: (datos: GuardarEventoRequest) => http.pedir<Evento>("POST", "/agenda", datos),

@@ -37,7 +37,14 @@ export type FacultadPublicacion =
   | "PUBLICA_URGENTES";
 
 /** TipoPublicacion: los tipos de aviso y de evento juntos (los nombres coinciden con TipoAviso y TipoEvento). */
-export type TipoPublicacion = "NOVEDAD" | "CAMBIO_HORARIO" | "URGENTE" | "EVENTO" | "CAPACITACION" | "REUNION";
+export type TipoPublicacion =
+  | "NOVEDAD"
+  | "CAMBIO_HORARIO"
+  | "URGENTE"
+  | "EVENTO"
+  | "CAPACITACION"
+  | "REUNION"
+  | "ATENEO";
 
 /** AlcancePublicacion: CENTRO = todo el Centro o las áreas que elija; AREA = solo su área. */
 export type AlcancePublicacion = "CENTRO" | "AREA";
@@ -142,8 +149,15 @@ export interface AQuienAcudir {
   id: number;
   tema: string;
   descripcion: string | null;
+  /** Null si el destino es una pantalla de la app (el Buzón). */
   sector: SectorResumen | null;
   contacto: Contacto | null;
+  /** Texto del destino cuando no es solo un área ("Buzón", "Tu jefe o referente de área"). */
+  destino: string | null;
+  /** Ruta de la app para ir directo ("/buzon"). */
+  enlace: string | null;
+  /** La fila apunta al área de quien consulta (la resuelve el backend). */
+  areaPropia: boolean;
 }
 
 /** UsuarioAdminDto */
@@ -225,6 +239,8 @@ export interface Aviso {
   publicadoEn: FechaHora;
   vigenteHasta: FechaHora;
   porVencer: boolean;
+  /** Desde qué día rige (solo cambios de horario). */
+  rigeDesde: Fecha | null;
   /** Vacío = todo el Centro. */
   sectores: string[];
 }
@@ -237,6 +253,8 @@ export interface GuardarAvisoRequest {
   fijado: boolean;
   requiereLectura: boolean;
   vigenteHasta: FechaHora | null;
+  /** Obligatorio solo para CAMBIO_HORARIO; en los otros tipos el backend lo ignora. */
+  rigeDesde: Fecha | null;
   /** Vacío = todo el Centro (solo Dirección/Comunicación). */
   sectorIds: number[];
 }
@@ -252,20 +270,37 @@ export interface Lecturas {
 
 // ---------- agenda ----------
 
-export type TipoEvento = "EVENTO" | "CAPACITACION" | "REUNION";
+export type TipoEvento = "EVENTO" | "CAPACITACION" | "REUNION" | "ATENEO";
 
-/** EventoDto */
+/** Filtro de la Agenda (lo aplica el backend): SECTOR = Mi sector, CENTRO = Todo el Centro. */
+export type AlcanceAgenda = "SECTOR" | "CENTRO";
+
+/** De dónde sale una entrada de la Agenda. */
+export type OrigenAgenda = "EVENTO" | "CAMBIO_HORARIO";
+
+/** EventoDto: un evento, o un cambio de horario derivado de su aviso el día que rige. */
 export interface Evento {
-  id: number;
+  /** Null en los cambios de horario (no son eventos guardados). */
+  id: number | null;
   titulo: string;
   descripcion: string | null;
-  tipo: TipoEvento;
+  /** Null en los cambios de horario. */
+  tipo: TipoEvento | null;
   lugar: string | null;
   inicio: FechaHora;
   fin: FechaHora;
   recordatorioMinutos: number | null;
   autor: string;
   sectores: string[];
+  origen: OrigenAgenda;
+  /** El aviso del que sale (solo cambios de horario). */
+  avisoId: number | null;
+  /** A dónde lleva en la app (solo cambios de horario: al aviso). */
+  enlace: string | null;
+  soloLectura: boolean;
+  todoElDia: boolean;
+  /** Solo para el equipo de gestión (referentes y Dirección). */
+  soloReferentes: boolean;
 }
 
 /** GuardarEventoRequest */
@@ -550,6 +585,8 @@ export interface Inicio {
   agendaHoy: Evento[];
   notificacionesNoLeidas: number;
   pedidosPendientes: number;
+  /** Mensajes del Buzón sin responder; null si no gestionás el Buzón. */
+  buzonSinResponder: number | null;
   /** Null si no tenés tareas de puesto. */
   tareasHoy: Avance | null;
 }

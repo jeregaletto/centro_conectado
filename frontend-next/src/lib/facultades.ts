@@ -27,7 +27,7 @@ export const FACULTADES: Record<FacultadPublicacion, InfoFacultad> = {
   },
   PUBLICA_NOVEDADES_Y_PROTOCOLOS: {
     etiqueta: "Publica novedades y protocolos",
-    descripcion: "Novedades, eventos y reuniones de la Agenda para todo el Centro o las áreas que elija.",
+    descripcion: "Novedades, eventos, reuniones y ateneos de la Agenda para todo el Centro o las áreas que elija.",
   },
   PUBLICA_CAPACITACIONES: {
     etiqueta: "Publica capacitaciones",
@@ -51,10 +51,11 @@ export const FACULTAD_DE_TIPO: Record<TipoPublicacion, FacultadPublicacion> = {
   EVENTO: "PUBLICA_NOVEDADES_Y_PROTOCOLOS",
   CAPACITACION: "PUBLICA_CAPACITACIONES",
   REUNION: "PUBLICA_NOVEDADES_Y_PROTOCOLOS",
+  ATENEO: "PUBLICA_NOVEDADES_Y_PROTOCOLOS",
 };
 
 export const TIPOS_AVISO = ["NOVEDAD", "CAMBIO_HORARIO", "URGENTE"] as const satisfies readonly TipoAviso[];
-export const TIPOS_EVENTO = ["EVENTO", "CAPACITACION", "REUNION"] as const satisfies readonly TipoEvento[];
+export const TIPOS_EVENTO = ["EVENTO", "CAPACITACION", "REUNION", "ATENEO"] as const satisfies readonly TipoEvento[];
 
 /** El mismo texto que PublicacionNoPermitidaException (ReglasPublicacion.mensajeNoPermitido). */
 export function mensajeNoPermitido(tipo: TipoPublicacion): string {

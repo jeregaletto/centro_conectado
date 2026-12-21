@@ -5,7 +5,48 @@ import { capturar, ingresar } from "./ayudas";
 const BLOQUEADA = "Esta área requiere código de acceso";
 const INVALIDO = "El código de acceso no es válido. Pedíselo a tu referente.";
 
+const REUNION_GESTION = "Reunión del equipo de gestión";
+
 test.describe("terapista (profesional)", () => {
+  test("barra fija, accesos sin Publicar ni Gestión y la Agenda de su sector", async ({ page }) => {
+    await ingresar(page, "terapista");
+    const barra = page.getByRole("navigation", { name: "Navegación principal" });
+    await expect(barra.getByRole("link")).toHaveText(["Inicio", "Mi puesto", "Agenda", "Biblioteca", "Equipo"]);
+    const accesos = page.getByRole("navigation", { name: "Accesos" });
+    // En orden; Pedidos y Buzón pueden llevar su contador delante del nombre.
+    await expect(accesos.getByRole("link")).toHaveText([/Pedidos/, /Buzón/, /^Mi cuenta/]);
+    await capturar(page, "terapista-inicio");
+
+    // Agenda: «Mi sector» por defecto, con el ateneo de su área. La reunión del equipo de gestión no le llega,
+    // ni con «Todo el Centro».
+    await barra.getByRole("link", { name: "Agenda" }).click();
+    await page.waitForURL("**/agenda");
+    await expect(barra.getByRole("link", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("radio", { name: "Mi sector" })).toBeChecked();
+    // Solo lo visible: con Cache Components, Next deja la pantalla anterior (Inicio, con la agenda de hoy) oculta
+    // en el DOM.
+    const visible = (texto: string | RegExp) => page.getByText(texto).filter({ visible: true });
+    await expect(visible(/Ateneo: novedades en rehabilitación de la marcha/)).toBeVisible();
+    await expect(visible(/Capacitación: lavado de manos/)).toHaveCount(0);
+    await capturar(page, "terapista-agenda-sector");
+    await page.getByText("Todo el Centro", { exact: true }).click();
+    await expect(visible(/Capacitación: lavado de manos/)).toBeVisible();
+    await expect(page.getByText(REUNION_GESTION)).toHaveCount(0);
+    await capturar(page, "terapista-agenda-centro");
+
+    // El filtro lo aplica el backend: aunque lo pida directo, no recibe la reunión de gestión.
+    // (Sin fechas, el backend trae de hoy a 7 días: incluye el próximo miércoles.)
+    const res = await page.request.get("/api/proxy/agenda?alcance=CENTRO");
+    expect(res.ok()).toBeTruthy();
+    const eventos = (await res.json()) as { titulo: string; soloReferentes: boolean }[];
+    expect(eventos.length).toBeGreaterThan(0);
+    expect(eventos.filter((e) => e.soloReferentes || e.titulo === REUNION_GESTION)).toEqual([]);
+
+    // Publicar y Gestión no son para este rol: vuelve a Inicio.
+    await page.goto("/publicar");
+    await expect(page).toHaveURL(/\/inicio$/);
+  });
+
   test("ve otra área desde Mi puesto: código, solo lectura, vuelta a su área", async ({ page }) => {
     await ingresar(page, "terapista");
     const sectores = (await (await page.request.get("/api/proxy/sectores")).json()) as { id: number; nombre: string }[];

@@ -1,5 +1,6 @@
 package com.centroconectado.api.avisos.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,6 +20,8 @@ public record AvisoDto(
         LocalDateTime publicadoEn,
         LocalDateTime vigenteHasta,
         boolean porVencer,
+        /** Desde qué día rige (solo cambios de horario). */
+        LocalDate rigeDesde,
         /** Vacío = todo el Centro. */
         List<String> sectores) {
 }

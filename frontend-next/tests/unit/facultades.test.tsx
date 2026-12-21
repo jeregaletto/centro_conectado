@@ -122,8 +122,14 @@ describe("espejos del backend", () => {
   it("la vista previa sin servidor calcula lo mismo que ReglasPublicacion", () => {
     const resumen = (p: ReturnType<typeof publicacionDemo>) => p.map((x) => `${x.tipo}:${x.alcance}`);
     expect(resumen(publicacionDemo("ADMINISTRATIVO", ["PUBLICA_CAMBIOS_HORARIO"]))).toEqual(["CAMBIO_HORARIO:CENTRO"]);
-    expect(resumen(publicacionDemo("REFERENTE", []))).toEqual(["NOVEDAD:AREA", "URGENTE:AREA", "EVENTO:AREA", "REUNION:AREA"]);
+    expect(resumen(publicacionDemo("REFERENTE", []))).toEqual([
+      "NOVEDAD:AREA",
+      "URGENTE:AREA",
+      "EVENTO:AREA",
+      "REUNION:AREA",
+      "ATENEO:AREA",
+    ]);
     expect(resumen(publicacionDemo("COMUNICACION", []))).toEqual([]);
-    expect(publicacionDemo("DIRECCION", [])).toHaveLength(6);
+    expect(publicacionDemo("DIRECCION", [])).toHaveLength(7);
   });
 });

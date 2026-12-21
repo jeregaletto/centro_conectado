@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -257,7 +258,9 @@ class PublicacionFacultadesApiTest {
         return mvc.perform(post("/api/avisos").header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("titulo", "Aviso de prueba", "cuerpo", "Texto de prueba",
-                        "tipo", tipo, "sectorIds", sectorIds))));
+                        "tipo", tipo, "sectorIds", sectorIds,
+                        // Obligatorio en los cambios de horario; en los demás tipos se ignora.
+                        "rigeDesde", LocalDate.now(clock).plusDays(1).toString()))));
     }
 
     private ResultActions evento(String token, String tipo) throws Exception {

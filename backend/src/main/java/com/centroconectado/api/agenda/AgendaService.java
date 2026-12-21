@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.centroconectado.api.agenda.dto.EventoDto;
 import com.centroconectado.api.agenda.dto.GuardarEventoRequest;
+import com.centroconectado.api.avisos.AvisoRepository;
 import com.centroconectado.api.common.exception.AccesoDenegadoException;
 import com.centroconectado.api.common.exception.RecursoNoEncontradoException;
 import com.centroconectado.api.common.exception.ReglaNegocioException;
@@ -24,6 +27,7 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.AlcancePublicacionService;
 import com.centroconectado.api.usuarios.AudienciaService;
 import com.centroconectado.api.usuarios.Permiso;
+import com.centroconectado.api.usuarios.Usuario;
 import com.centroconectado.api.usuarios.UsuarioRepository;
 
 @Service
@@ -35,16 +39,18 @@ public class AgendaService {
     private static final int MAX_DIAS_CONSULTA = 92;
 
     private final EventoRepository eventoRepository;
+    private final AvisoRepository avisoRepository;
     private final UsuarioRepository usuarioRepository;
     private final AlcancePublicacionService alcance;
     private final AudienciaService audiencia;
     private final NotificacionService notificaciones;
     private final Clock clock;
 
-    public AgendaService(EventoRepository eventoRepository, UsuarioRepository usuarioRepository,
-                         AlcancePublicacionService alcance, AudienciaService audiencia,
-                         NotificacionService notificaciones, Clock clock) {
+    public AgendaService(EventoRepository eventoRepository, AvisoRepository avisoRepository,
+                         UsuarioRepository usuarioRepository, AlcancePublicacionService alcance,
+                         AudienciaService audiencia, NotificacionService notificaciones, Clock clock) {
         this.eventoRepository = eventoRepository;
+        this.avisoRepository = avisoRepository;
         this.usuarioRepository = usuarioRepository;
         this.alcance = alcance;
         this.audiencia = audiencia;
@@ -52,8 +58,12 @@ public class AgendaService {
         this.clock = clock;
     }
 
+    /**
+     * La Agenda de la persona: eventos y cambios de horario el día que rigen, filtrados en la base por su área y su
+     * rol (ver {@link EventoRepository#findVisiblesEntre}). Ordenada por inicio.
+     */
     @Transactional(readOnly = true)
-    public List<EventoDto> listar(UsuarioAutenticado u, LocalDate desde, LocalDate hasta) {
+    public List<EventoDto> listar(UsuarioAutenticado u, LocalDate desde, LocalDate hasta, AlcanceAgenda alcance) {
         LocalDate d = desde != null ? desde : LocalDate.now(clock);
         LocalDate h = hasta != null ? hasta : d.plusDays(7);
         if (h.isBefore(d)) {
@@ -62,14 +72,22 @@ public class AgendaService {
         if (h.isAfter(d.plusDays(MAX_DIAS_CONSULTA))) {
             throw new ReglaNegocioException("El rango máximo de consulta es de " + MAX_DIAS_CONSULTA + " días");
         }
-        return eventoRepository.findVisiblesEntre(u.sectorId(), d.atStartOfDay(), h.plusDays(1).atStartOfDay())
-                .stream().map(EventoDto::de).toList();
+        boolean soloSector = (alcance != null ? alcance : AlcanceAgenda.SECTOR) == AlcanceAgenda.SECTOR;
+        List<EventoDto> entradas = new ArrayList<>();
+        eventoRepository.findVisiblesEntre(u.sectorId(), EquipoDeGestion.incluye(u.rol()), soloSector,
+                        d.atStartOfDay(), h.plusDays(1).atStartOfDay())
+                .forEach(e -> entradas.add(EventoDto.de(e)));
+        avisoRepository.findCambiosDeHorarioQueRigenEntre(u.sectorId(), soloSector, d, h, LocalDateTime.now(clock))
+                .forEach(a -> entradas.add(EventoDto.deCambioDeHorario(a)));
+        entradas.sort(Comparator.comparing(EventoDto::inicio));
+        return entradas;
     }
 
+    /** Lo de hoy para Inicio: todo lo que la persona ve (lo general y lo de su área). */
     @Transactional(readOnly = true)
     public List<EventoDto> hoy(UsuarioAutenticado u) {
         LocalDate hoy = LocalDate.now(clock);
-        return listar(u, hoy, hoy);
+        return listar(u, hoy, hoy, AlcanceAgenda.CENTRO);
     }
 
     @Transactional(readOnly = true)
@@ -162,7 +180,11 @@ public class AgendaService {
         for (Evento e : candidatos) {
             LocalDateTime momento = e.getInicio().minusMinutes(e.getRecordatorioMinutos());
             if (!ahora.isBefore(momento)) {
-                notificaciones.notificar(audiencia.destinatarios(e.getSectores()),
+                List<Usuario> destinatarios = audiencia.destinatarios(e.getSectores())
+                        .stream()
+                        .filter(d -> !e.isSoloReferentes() || EquipoDeGestion.incluye(d.getRol()))
+                        .toList();
+                notificaciones.notificar(destinatarios,
                         TipoNotificacion.RECORDATORIO_EVENTO,
                         "Recordatorio: " + e.getTitulo(),
                         "Empieza a las " + e.getInicio().format(HORA)
@@ -196,7 +218,7 @@ public class AgendaService {
 
     private Evento visible(Long id, UsuarioAutenticado u) {
         Evento e = buscar(id);
-        if (!e.esVisiblePara(u.sectorId())) {
+        if (!e.esVisiblePara(u.sectorId(), u.rol())) {
             throw new RecursoNoEncontradoException("Evento", id);
         }
         return e;

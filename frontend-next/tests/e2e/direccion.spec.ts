@@ -8,7 +8,7 @@ const RUTAS = [
   "/mi-puesto",
   "/pedidos",
   "/buzon",
-  "/quien-es-quien",
+  "/equipo",
   "/biblioteca",
   "/publicar",
   "/gestion",
@@ -41,11 +41,41 @@ test.describe("direccion", () => {
       await capturar(page, `direccion${ruta.replaceAll("/", "-")}`);
     }
 
-    // Más: Dirección ve Gestión y Publicar.
-    await page.goto("/mas");
-    const mas = page.getByRole("navigation", { name: "Más secciones" });
-    await expect(mas.getByRole("link", { name: /Gestión/ })).toBeVisible();
-    await expect(mas.getByRole("link", { name: /Publicar/ })).toBeVisible();
+    // Barra fija, igual para toda la vista completa; lo demás se abre desde Inicio.
+    await page.goto("/inicio");
+    const barra = page.getByRole("navigation", { name: "Navegación principal" });
+    await expect(barra.getByRole("link")).toHaveText(["Inicio", "Mi puesto", "Agenda", "Biblioteca", "Equipo"]);
+    await expect(barra.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    const accesos = page.getByRole("navigation", { name: "Accesos" });
+    // En orden; Pedidos y Buzón pueden llevar su contador delante del nombre.
+    await expect(accesos.getByRole("link")).toHaveText([/Pedidos/, /Buzón/, /^Publicar/, /^Gestión/, /^Mi cuenta/]);
+
+    // Las rutas viejas siguen funcionando: Quién es quién ahora es Equipo.
+    await page.goto("/quien-es-quien");
+    await expect(page).toHaveURL(/\/equipo$/);
+    await expect(barra.getByRole("link", { name: "Equipo" })).toHaveAttribute("aria-current", "page");
+
+    // Equipo: organigrama (la imagen y la estructura en texto), directorio y a quién acudir.
+    await expect(page.getByRole("img", { name: /organigrama/i })).toBeVisible();
+    for (const [nombre, archivo] of [
+      ["Directorio", "direccion-equipo-directorio"],
+      ["A quién acudir", "direccion-equipo-acudir"],
+    ] as const) {
+      await page.getByRole("tab", { name: nombre }).click();
+      await expect(page.getByRole("tabpanel", { name: nombre })).toBeVisible();
+      await pantallaSinErrores(page);
+      await capturar(page, archivo);
+    }
+
+    // Agenda: «Mi sector» por defecto; Dirección ve la reunión del equipo de gestión de los miércoles.
+    await page.goto("/agenda");
+    await expect(page.getByRole("radio", { name: "Mi sector" })).toBeChecked();
+    // Los radios están ocultos a la vista (sr-only) con aspecto de botón: se elige por la etiqueta, como una persona.
+    await page.getByText("Todo el Centro", { exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Todo el Centro" })).toBeChecked();
+    await expect(page.getByText(/Reunión del equipo de gestión/).filter({ visible: true }).first()).toBeVisible();
+    await pantallaSinErrores(page);
+    await capturar(page, "direccion-agenda-centro");
 
     // Gestión: las cuatro pestañas.
     await page.goto("/gestion");

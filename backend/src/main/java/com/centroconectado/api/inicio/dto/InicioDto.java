@@ -21,5 +21,7 @@ public record InicioDto(
         List<EventoDto> agendaHoy,
         long notificacionesNoLeidas,
         long pedidosPendientes,
+        /** Mensajes del Buzón sin responder; null si la persona no gestiona el Buzón. */
+        Long buzonSinResponder,
         AvanceDto tareasHoy) {
 }

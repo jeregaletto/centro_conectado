@@ -68,7 +68,7 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
 
   return (
     <>
-      <Encabezado titulo="Biblioteca" subtitulo="Protocolos, manuales y documentos vigentes" volver="/mas" />
+      <Encabezado titulo="Biblioteca" subtitulo="Protocolos, manuales y documentos vigentes" />
       <Contenido>
         <PanelAsistente />
 
@@ -149,7 +149,7 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
                       {d.version && <Chip>{d.version}</Chip>}
                       {d.porVencer && <Chip tono="alerta">Por vencer</Chip>}
                       <TituloTarjeta>{d.titulo}</TituloTarjeta>
-                      {d.descripcion && <p className="mt-1">{d.descripcion}</p>}
+                      {d.descripcion && <p className="mt-1 whitespace-pre-line">{d.descripcion}</p>}
                       <Meta>
                         {d.sector ? d.sector.nombre : "Todo el Centro"} · Publicó {d.publicadoPor} · {fecha(d.publicadoEn)}
                         {gestiona ? ` · Vigente hasta ${fecha(d.vigenteHasta)}` : ""}

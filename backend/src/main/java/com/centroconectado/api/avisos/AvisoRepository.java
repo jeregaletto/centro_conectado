@@ -1,5 +1,6 @@
 package com.centroconectado.api.avisos;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -17,6 +18,25 @@ public interface AvisoRepository extends JpaRepository<Aviso, Long> {
             order by a.fijado desc, a.publicadoEn desc
             """)
     List<Aviso> findVisibles(@Param("sectorId") Long sectorId, @Param("ahora") LocalDateTime ahora);
+
+    /**
+     * Cambios de horario vigentes que empiezan a regir en el rango, con el mismo filtro que la Agenda: con
+     * {@code soloSector} solo los dirigidos al área; sin él, también los de todo el Centro. Nunca los de otras áreas.
+     */
+    @Query("""
+            select distinct a from Aviso a left join a.sectores s
+            where a.activo = true
+              and a.tipo = com.centroconectado.api.avisos.TipoAviso.CAMBIO_HORARIO
+              and a.vigenteHasta >= :ahora
+              and a.rigeDesde between :desde and :hasta
+              and (s.id = :sectorId or (:soloSector = false and a.sectores is empty))
+            order by a.rigeDesde, a.publicadoEn
+            """)
+    List<Aviso> findCambiosDeHorarioQueRigenEntre(@Param("sectorId") Long sectorId,
+                                                  @Param("soloSector") boolean soloSector,
+                                                  @Param("desde") LocalDate desde,
+                                                  @Param("hasta") LocalDate hasta,
+                                                  @Param("ahora") LocalDateTime ahora);
 
     /** Vigentes de cualquier sector (para quien publica para todo el Centro). */
     List<Aviso> findByActivoTrueAndVigenteHastaGreaterThanEqualOrderByPublicadoEnDesc(LocalDateTime ahora);

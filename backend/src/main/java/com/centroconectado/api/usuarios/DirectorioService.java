@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.centroconectado.api.common.exception.RecursoNoEncontradoException;
+import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.dto.AQuienAcudirDto;
 import com.centroconectado.api.usuarios.dto.ContactoDto;
 import com.centroconectado.api.usuarios.dto.SectorDto;
@@ -39,7 +41,12 @@ public class DirectorioService {
                 .toList();
     }
 
-    public List<AQuienAcudirDto> aQuienAcudir() {
-        return aQuienAcudirRepository.findAllByOrderByOrdenAsc().stream().map(AQuienAcudirDto::de).toList();
+    /** La tabla de «A quién acudir». Las filas del área propia se resuelven con el área de quien consulta. */
+    public List<AQuienAcudirDto> aQuienAcudir(UsuarioAutenticado u) {
+        Sector propia = sectorRepository.findById(u.sectorId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Sector", u.sectorId()));
+        return aQuienAcudirRepository.findAllByOrderByOrdenAsc().stream()
+                .map(a -> a.isAreaPropia() ? AQuienAcudirDto.deAreaPropia(a, propia) : AQuienAcudirDto.de(a))
+                .toList();
     }
 }
