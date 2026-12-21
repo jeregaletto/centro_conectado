@@ -43,7 +43,7 @@ export function Accesos({
                 <span className="flex w-full items-center justify-between gap-2">
                   <Icono nombre={p.icono} className="size-7" />
                   {contador && (
-                    <span className="rounded-full bg-senal px-2 text-sm leading-6 text-tinta" data-testid={`contador-${clave}`}>
+                    <span className="rounded-full bg-primario px-2 text-sm leading-6 text-papel" data-testid={`contador-${clave}`}>
                       {contador}
                     </span>
                   )}

@@ -41,14 +41,14 @@ export const PANTALLAS: Record<ClavePantalla, Pantalla> = {
   notificaciones: { etiqueta: "Notificaciones", href: "/notificaciones", icono: "campana" },
 };
 
-/** Color de cada rol (las "líneas de piso" del login). */
+/** Color de cada rol (encabezado y tarjetas del login). Los valores viven en app/globals.css (--rol-*). */
 export const COLOR_ROL: Record<Rol, string> = {
-  DIRECCION: "#1F4E8C",
-  COMUNICACION: "#6B4BA8",
-  REFERENTE: "#0E7C66",
-  PROFESIONAL: "#B83A4B",
-  ADMINISTRATIVO: "#C46A12",
-  MAESTRANZA: "#E0B400",
+  DIRECCION: "var(--rol-direccion)",
+  COMUNICACION: "var(--rol-comunicacion)",
+  REFERENTE: "var(--rol-referente)",
+  PROFESIONAL: "var(--rol-profesional)",
+  ADMINISTRATIVO: "var(--rol-administrativo)",
+  MAESTRANZA: "var(--rol-maestranza)",
 };
 
 type ConPermisos = Pick<UsuarioActual, "permisos"> | null | undefined;

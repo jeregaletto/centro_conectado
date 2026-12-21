@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible } from "next/font/google";
+import { Figtree } from "next/font/google";
 
 import "./globals.css";
 
-const atkinson = Atkinson_Hyperlegible({
-  weight: ["400", "700"],
+// Figtree (variable, de 300 a 900): next/font la descarga al compilar y la sirve desde la app (self-hosted).
+const figtree = Figtree({
   subsets: ["latin"],
-  variable: "--fuente-atkinson",
+  variable: "--fuente-figtree",
   display: "swap",
 });
 
@@ -16,14 +16,15 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#12302A",
+  // Metadata no lee variables CSS: es el mismo bordó que --primario en app/globals.css.
+  themeColor: "#A8152E",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-AR" className={atkinson.variable}>
+    <html lang="es-AR" className={figtree.variable}>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

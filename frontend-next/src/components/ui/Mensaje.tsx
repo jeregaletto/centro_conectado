@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 type TipoMensaje = "error" | "ok" | "info";
 
 const ESTILOS: Record<TipoMensaje, string> = {
-  error: "bg-error-fondo border-error text-[#5c1216]",
+  error: "bg-error-fondo border-error text-tinta",
   ok: "bg-ok-fondo border-ok text-tinta",
-  info: "bg-[#fff7d6] border-senal text-tinta",
+  info: "bg-info-fondo border-info text-tinta",
 };
 
 interface PropsMensaje {

@@ -8,7 +8,7 @@ import { TIPO_AVISO, TONO_AVISO } from "@/lib/etiquetas";
 import { fecha } from "@/lib/fechas";
 import type { Aviso, TipoAviso } from "@/lib/tipos";
 
-const ACENTO: Record<TipoAviso, AcentoTarjeta> = { NOVEDAD: "senal", CAMBIO_HORARIO: "alerta", URGENTE: "error" };
+const ACENTO: Record<TipoAviso, AcentoTarjeta> = { NOVEDAD: "primario", CAMBIO_HORARIO: "alerta", URGENTE: "error" };
 
 interface Props {
   aviso: Aviso;
@@ -24,7 +24,7 @@ export function TarjetaAviso({ aviso: a, resaltado, mostrarVigencia, acciones, c
     <Tarjeta
       id={`aviso-${a.id}`}
       acento={a.leido && !resaltado ? "apagado" : ACENTO[a.tipo]}
-      className={resaltado ? "ring-3 ring-senal" : ""}
+      className={resaltado ? "ring-3 ring-primario" : ""}
     >
       <Chip tono={TONO_AVISO[a.tipo]}>{TIPO_AVISO[a.tipo]}</Chip>
       {a.fijado && (

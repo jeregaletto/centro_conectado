@@ -44,7 +44,7 @@ export function PantallaLogin({ volver, vencida, cambiar, demo }: Props) {
   }, [vencida]);
 
   return (
-    <div className="flex min-h-dvh flex-col md:bg-[linear-gradient(90deg,var(--l-direccion)_0_8px,transparent_8px_16px,var(--l-referente)_16px_24px,transparent_24px_32px,var(--l-maestranza)_32px_40px,transparent_40px)] md:bg-size-[40px_100%] md:bg-no-repeat">
+    <div className="flex min-h-dvh flex-col md:bg-[linear-gradient(90deg,var(--rol-direccion)_0_8px,transparent_8px_16px,var(--rol-referente)_16px_24px,transparent_24px_32px,var(--rol-maestranza)_32px_40px,transparent_40px)] md:bg-size-[40px_100%] md:bg-no-repeat">
       <header className="mx-auto flex w-full max-w-[460px] items-center gap-3 px-6 pt-7">
         <Marca />
         <div>
@@ -90,10 +90,10 @@ export function PantallaLogin({ volver, vencida, cambiar, demo }: Props) {
 function Marca() {
   return (
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-      <rect width="44" height="44" rx="11" fill="#12302A" />
-      <path d="M9 34h10a6 6 0 0 0 6-6V10" fill="none" stroke="#F5C518" strokeWidth="4" strokeLinecap="round" />
-      <path d="M9 27h6a4 4 0 0 0 4-4V10" fill="none" stroke="#5FC3A8" strokeWidth="4" strokeLinecap="round" />
-      <path d="M31 10v24" fill="none" stroke="#8FB3F0" strokeWidth="4" strokeLinecap="round" />
+      <rect width="44" height="44" rx="11" className="fill-primario" />
+      <path d="M9 34h10a6 6 0 0 0 6-6V10" fill="none" className="stroke-papel" strokeWidth="4" strokeLinecap="round" />
+      <path d="M9 27h6a4 4 0 0 0 4-4V10" fill="none" className="stroke-primario-fondo" strokeWidth="4" strokeLinecap="round" />
+      <path d="M31 10v24" fill="none" className="stroke-pared-2" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -198,7 +198,7 @@ function PanelLogin({
         </Campo>
         <Campo nombre="password" etiqueta="Contraseña" error={errores.password}>
           {(p) => (
-            <div className="flex rounded-[10px] border-2 border-borde bg-papel focus-within:border-tinta focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-senal has-aria-invalid:border-error">
+            <div className="flex rounded-[10px] border-2 border-borde bg-papel focus-within:border-tinta focus-within:outline-3 focus-within:outline-offset-1 focus-within:outline-primario has-aria-invalid:border-error">
               <input
                 {...p}
                 type={verClave ? "text" : "password"}

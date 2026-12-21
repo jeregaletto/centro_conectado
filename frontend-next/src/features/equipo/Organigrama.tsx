@@ -151,7 +151,7 @@ export function VisorOrganigrama({ src = "/organigrama.svg" }: { src?: string })
         onPointerUp={alSoltar}
         onPointerCancel={alSoltar}
         onKeyDown={alTeclear}
-        className="relative aspect-[5/4] w-full cursor-grab touch-none overflow-hidden rounded-cc border-2 border-pared-2 bg-white select-none active:cursor-grabbing"
+        className="relative aspect-[5/4] w-full cursor-grab touch-none overflow-hidden rounded-cc border-2 border-pared-2 bg-papel select-none active:cursor-grabbing"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático: next/image no aporta nada y lo rasteriza */}
         <img
@@ -172,10 +172,11 @@ export function VisorOrganigrama({ src = "/organigrama.svg" }: { src?: string })
   );
 }
 
+// Los mismos tonos que public/organigrama.svg (que, por ser una imagen, no puede leer las variables CSS).
 const MARCA_ESTADO: Record<EstadoArea, string> = {
-  CONFIRMADO: "border-[#9E1B3C] bg-[#FCE8EE]",
-  A_CONFIRMAR: "border-dashed border-[#9E1B3C] bg-white",
-  EXTERNO: "border-[#8A8A8A] bg-[#EDEDED]",
+  CONFIRMADO: "border-primario bg-primario-fondo",
+  A_CONFIRMAR: "border-dashed border-primario bg-papel",
+  EXTERNO: "border-borde bg-pared-2",
 };
 
 function Nodo({ nodo }: { nodo: NodoOrganigrama }) {

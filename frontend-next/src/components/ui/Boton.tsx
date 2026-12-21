@@ -8,15 +8,15 @@ const BASE =
   "transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-progress";
 
 const VARIANTES: Record<VarianteBoton, string> = {
-  primario: "border-tinta bg-tinta text-papel hover:bg-[#0b231e]",
-  secundario: "border-tinta bg-papel text-tinta hover:bg-pared",
+  primario: "border-primario bg-primario text-papel hover:border-primario-hover hover:bg-primario-hover",
+  secundario: "border-primario bg-papel text-primario hover:bg-primario-fondo",
   peligro: "border-error bg-papel text-error hover:bg-error-fondo",
-  enlace: "border-transparent bg-transparent text-tinta underline px-0! min-h-0!",
+  enlace: "border-transparent bg-transparent text-primario underline px-0! min-h-0!",
 };
 
 const TAMANOS = {
   normal: "min-h-toque px-5 text-[17px] simple:text-xl",
-  chico: "min-h-10 px-3 text-[15px] simple:min-h-14 simple:text-lg",
+  chico: "min-h-11 px-3 text-[15px] simple:min-h-14 simple:text-lg",
 } as const;
 
 export function clasesBoton(variante: VarianteBoton = "primario", tamano: keyof typeof TAMANOS = "normal", ancho = false) {

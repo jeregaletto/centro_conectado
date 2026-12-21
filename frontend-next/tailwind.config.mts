@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Paleta y tipografía del login original (frontend/login.html). No inventar colores nuevos:
+ * Identidad del Centro: bordó, grises y fondo claro (ver "Estilo" en el README). No inventar colores nuevos:
  * los valores viven como variables CSS en app/globals.css y acá se exponen como clases de Tailwind.
  */
 const config: Config = {
@@ -9,13 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        primario: "var(--primario)",
+        "primario-hover": "var(--primario-hover)",
+        "primario-fondo": "var(--primario-fondo)",
         pared: "var(--pared)",
         "pared-2": "var(--pared-2)",
         tinta: "var(--tinta)",
         "tinta-suave": "var(--tinta-suave)",
         papel: "var(--papel)",
         borde: "var(--borde)",
-        senal: "var(--senal)",
         error: "var(--error)",
         "error-fondo": "var(--error-fondo)",
         ok: "var(--ok)",
@@ -24,14 +26,10 @@ const config: Config = {
         "info-fondo": "var(--info-fondo)",
         alerta: "var(--alerta)",
         "alerta-fondo": "var(--alerta-fondo)",
+        violeta: "var(--violeta)",
+        "violeta-fondo": "var(--violeta-fondo)",
         rol: "var(--color-rol)",
         "texto-rol": "var(--texto-rol)",
-        "l-direccion": "var(--l-direccion)",
-        "l-comunicacion": "var(--l-comunicacion)",
-        "l-referente": "var(--l-referente)",
-        "l-profesional": "var(--l-profesional)",
-        "l-administrativo": "var(--l-administrativo)",
-        "l-maestranza": "var(--l-maestranza)",
       },
       fontFamily: {
         sans: ["var(--fuente)"],

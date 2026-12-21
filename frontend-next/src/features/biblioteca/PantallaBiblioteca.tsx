@@ -130,8 +130,8 @@ export function PantallaBiblioteca({ documentosIniciales, sectores, resaltado }:
                   key={d.id}
                   id={`doc-${d.id}`}
                   como="li"
-                  acento={d.porVencer ? "alerta" : d.id === resaltado ? "senal" : "neutro"}
-                  className={d.id === resaltado ? "ring-3 ring-senal" : ""}
+                  acento={d.porVencer ? "alerta" : d.id === resaltado ? "primario" : "neutro"}
+                  className={d.id === resaltado ? "ring-3 ring-primario" : ""}
                 >
                   {editando === d.id ? (
                     <FormDocumento

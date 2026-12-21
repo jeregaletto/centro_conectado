@@ -104,7 +104,7 @@ export function PantallaInicio({ inicio, avisoResaltado }: { inicio: Inicio; avi
         {!simple && <Accesos usuario={usuario} inicio={inicio} />}
 
         {simple && inicio.pedidosPendientes > 0 && (
-          <Tarjeta href="/pedidos" acento="senal">
+          <Tarjeta href="/pedidos" acento="primario">
             <TituloTarjeta>
               <span className="inline-flex items-center gap-2">
                 <Icono nombre="flechas" />

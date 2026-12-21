@@ -49,7 +49,7 @@ function FiltroAlcance({ valor, alCambiar }: { valor: AlcanceAgenda; alCambiar: 
             className={
               "inline-flex min-h-11 cursor-pointer items-center rounded-[9px] px-3 font-bold text-tinta-suave simple:min-h-14 " +
               "has-[:checked]:bg-papel has-[:checked]:text-tinta has-[:checked]:shadow-[0_1px_0_var(--borde)] " +
-              "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-senal"
+              "has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-primario"
             }
           >
             <input
@@ -152,8 +152,8 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, alcanceInicial, even
                     <Tarjeta
                       key={idEntrada(e)}
                       id={idEntrada(e)}
-                      acento={resaltado ? "senal" : e.origen === "CAMBIO_HORARIO" ? "alerta" : "neutro"}
-                      className={resaltado ? "ring-3 ring-senal" : ""}
+                      acento={resaltado ? "primario" : e.origen === "CAMBIO_HORARIO" ? "alerta" : "neutro"}
+                      className={resaltado ? "ring-3 ring-primario" : ""}
                     >
                       {e.origen === "CAMBIO_HORARIO" ? (
                         <Chip tono="alerta">

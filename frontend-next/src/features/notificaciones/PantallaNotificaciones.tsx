@@ -79,13 +79,13 @@ export function PantallaNotificaciones({ iniciales }: { iniciales: Notificacion[
                       aria-busy={ocupadoEn === `n-${n.id}` || undefined}
                       className={
                         "mb-2.5 block w-full cursor-pointer rounded-cc border-l-[6px] bg-papel px-4 py-3.5 text-left " +
-                        (n.leida ? "border-l-borde" : "border-l-senal")
+                        (n.leida ? "border-l-borde" : "border-l-primario")
                       }
                     >
                       <span className="block text-lg leading-snug font-bold">
                         {!n.leida && <span className="sr-only">Sin leer: </span>}
                         {!n.leida && (
-                          <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-full bg-[#b25e00] align-middle" />
+                          <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-full bg-alerta align-middle" />
                         )}
                         {n.titulo}
                       </span>

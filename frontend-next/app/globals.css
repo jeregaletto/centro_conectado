@@ -5,35 +5,40 @@
 @custom-variant simple (&:where([data-vista="SIMPLE"], [data-vista="SIMPLE"] *));
 
 :root {
-  /* Paleta del login original */
-  --pared: #e6eeeb;
-  --pared-2: #d6e3de;
-  --tinta: #12302a;
-  --tinta-suave: #4a6660;
-  --papel: #ffffff;
-  --borde: #9db5ae;
-  --senal: #f5c518;
-  --error: #a4262c;
-  --error-fondo: #fbe9ea;
-  --ok: #0e7c66;
-  --ok-fondo: #e1f2ec;
-  --info: #1f4e8c;
-  --info-fondo: #e7eefb;
-  --alerta: #7a4a00;
-  --alerta-fondo: #fff3d6;
+  /* Identidad del Centro (PDF de indicaciones): bordó, grises y fondo claro. Contrastes WCAG en el README
+     ("Estilo") y verificados por tests/unit/contraste.test.ts. Ningún componente usa colores sueltos. */
+  --primario: #a8152e; /* bordó: botones, foco, acentos */
+  --primario-hover: #86101f;
+  --primario-fondo: #fbeaec;
+  --tinta: #26262a; /* texto */
+  --tinta-suave: #575759; /* texto secundario */
+  --pared: #f4f4f5; /* fondo */
+  --pared-2: #e4e4e7; /* fondo de pestañas y barras */
+  --papel: #ffffff; /* tarjetas */
+  --borde: #8a8a93; /* bordes de campos: 3:1 o más sobre papel y pared */
+  --error: #b3261e;
+  --error-fondo: #fdecec;
+  --ok: #1b6e48;
+  --ok-fondo: #e6f2eb;
+  --info: #2c5282;
+  --info-fondo: #e9eff7;
+  --alerta: #8a5300;
+  --alerta-fondo: #fff4db;
+  --violeta: #5b2d82;
+  --violeta-fondo: #f1eaf7;
   --radio: 12px;
-  /* La fuente la carga next/font en app/layout.tsx (--fuente-atkinson) */
-  --fuente: var(--fuente-atkinson), "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  /* La fuente la carga next/font en app/layout.tsx (--fuente-figtree), sin pedidos a Google en runtime. */
+  --fuente: var(--fuente-figtree), "Figtree", "Segoe UI", system-ui, sans-serif;
 
-  /* Líneas de piso: un color por rol */
-  --l-direccion: #1f4e8c;
-  --l-comunicacion: #6b4ba8;
-  --l-referente: #0e7c66;
-  --l-profesional: #b83a4b;
-  --l-administrativo: #c46a12;
-  --l-maestranza: #e0b400;
+  /* Un color por rol: el encabezado de cada pantalla. Tonos profundos que combinan con el bordó. */
+  --rol-direccion: #a8152e;
+  --rol-comunicacion: #7a1f5c;
+  --rol-referente: #2d5f5d;
+  --rol-profesional: #3e4b7a;
+  --rol-administrativo: #8a4513;
+  --rol-maestranza: #e3b341;
 
-  --color-rol: var(--tinta);
+  --color-rol: var(--primario);
   --texto-rol: #ffffff;
   --toque: 48px;
 }
@@ -42,7 +47,7 @@
   --toque: 60px;
 }
 
-/* Maestranza: el amarillo de su línea no da contraste con texto blanco, va con tinta. */
+/* Maestranza: el ocre de su rol no da contraste con texto blanco, va con tinta. */
 [data-rol="MAESTRANZA"] {
   --texto-rol: var(--tinta);
 }
@@ -64,14 +69,19 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--senal);
+  outline: 3px solid var(--primario);
   outline-offset: 2px;
+}
+
+/* Sobre el color del rol (encabezado), el foco toma el color del texto para no perderse. */
+.sobre-rol :focus-visible {
+  outline-color: var(--texto-rol);
 }
 
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid var(--senal);
+  outline: 3px solid var(--primario);
   outline-offset: 1px;
   border-color: var(--tinta);
 }
@@ -94,5 +104,5 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(18 48 42 / 0.55);
+  background: rgb(38 38 42 / 0.55);
 }
