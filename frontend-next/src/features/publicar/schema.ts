@@ -1,35 +1,47 @@
 import { z } from "zod";
 
 import { M } from "@/features/comun/mensajes";
+import { mensajeNoPermitido, TIPOS_AVISO, TIPOS_EVENTO } from "@/lib/facultades";
+import type { AlcancePublicacion, TipoPublicacion } from "@/lib/tipos";
 
 export const MENSAJE_SOLO_TU_SECTOR = "Como referente solo podés publicar para tu sector";
 
 /**
- * A quién puede dirigir un contenido quien publica (espejo de AlcancePublicacionService del backend):
- * con PUBLICAR_GENERAL, cualquier sector o todo el Centro (lista vacía); el referente, solo su sector.
+ * Qué puede publicar la persona y a quién (espejo de AlcancePublicacionService del backend): por cada tipo, CENTRO
+ * (cualquier área o todo el Centro, lista vacía) o AREA (solo su área). Un tipo que no está no se puede publicar.
  */
 export interface Alcance {
-  general: boolean;
+  porTipo: Partial<Record<TipoPublicacion, AlcancePublicacion>>;
   sectorPropio: number;
 }
 
-function sectores(alcance: Alcance) {
-  return z
-    .array(z.number().int().positive())
-    .refine((ids) => alcance.general || ids.every((id) => id === alcance.sectorPropio), MENSAJE_SOLO_TU_SECTOR);
+const ids = z.array(z.number().int().positive());
+
+/** Las dos reglas que dependen del tipo: que se pueda publicar y que el destino esté a su alcance. */
+function validarAlcance(alcance: Alcance) {
+  return (v: { tipo: TipoPublicacion; sectorIds: number[] }, ctx: z.RefinementCtx) => {
+    const a = alcance.porTipo[v.tipo];
+    if (!a) {
+      ctx.addIssue({ code: "custom", path: ["tipo"], message: mensajeNoPermitido(v.tipo) });
+    } else if (a === "AREA" && !v.sectorIds.every((id) => id === alcance.sectorPropio)) {
+      ctx.addIssue({ code: "custom", path: ["sectorIds"], message: MENSAJE_SOLO_TU_SECTOR });
+    }
+  };
 }
 
 /** GuardarAvisoRequest */
 export function avisoSchema(alcance: Alcance) {
-  return z.object({
-    titulo: z.string().trim().min(1, M.vacio).max(150, M.tamano(0, 150)),
-    cuerpo: z.string().trim().min(1, M.vacio).max(4000, M.tamano(0, 4000)),
-    tipo: z.enum(["NOVEDAD", "CAMBIO_HORARIO", "URGENTE"], { error: M.nulo }),
-    fijado: z.boolean(),
-    requiereLectura: z.boolean(),
-    vigenteHasta: z.string().nullable(),
-    sectorIds: sectores(alcance),
-  });
+  return z
+    .object({
+      titulo: z.string().trim().min(1, M.vacio).max(150, M.tamano(0, 150)),
+      cuerpo: z.string().trim().min(1, M.vacio).max(4000, M.tamano(0, 4000)),
+      tipo: z.enum(TIPOS_AVISO, { error: M.nulo }),
+      fijado: z.boolean(),
+      requiereLectura: z.boolean(),
+      vigenteHasta: z.string().nullable(),
+      sectorIds: ids,
+    })
+    .superRefine(validarAlcance(alcance));
 }
 
 /** GuardarEventoRequest */
@@ -38,15 +50,16 @@ export function eventoSchema(alcance: Alcance) {
     .object({
       titulo: z.string().trim().min(1, M.vacio).max(150, M.tamano(0, 150)),
       descripcion: z.string().trim().max(2000, M.tamano(0, 2000)).nullable(),
-      tipo: z.enum(["EVENTO", "CAPACITACION", "REUNION"], { error: M.nulo }),
+      tipo: z.enum(TIPOS_EVENTO, { error: M.nulo }),
       lugar: z.string().trim().max(150, M.tamano(0, 150)).nullable(),
       inicio: z.string({ error: M.nulo }).min(1, M.nulo),
       fin: z.string({ error: M.nulo }).min(1, M.nulo),
       recordatorioMinutos: z.number().int().min(5, M.minimo(5)).max(10080, M.maximo(10080)).nullable(),
-      sectorIds: sectores(alcance),
+      sectorIds: ids,
     })
     .refine((v) => !v.inicio || !v.fin || v.fin > v.inicio, {
       path: ["fin"],
       message: "El evento tiene que terminar después de empezar",
-    });
+    })
+    .superRefine(validarAlcance(alcance));
 }

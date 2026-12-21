@@ -15,55 +15,106 @@ import { useAccion, useConsulta, useEnvio } from "@/features/comun/hooks";
 import { TarjetaAviso } from "@/features/avisos/TarjetaAviso";
 import { api } from "@/lib/api";
 import { finDelDia, sumarMinutos } from "@/lib/fechas";
+import { alcancesDe, ETIQUETA_TIPO, permitidos, TIPOS_AVISO, TIPOS_EVENTO } from "@/lib/facultades";
 import { tiene } from "@/lib/permisos";
-import type { Aviso, Lecturas, Sector } from "@/lib/tipos";
+import type { AlcancePublicacion, Aviso, Lecturas, PublicacionPermitida, Sector, TipoAviso, TipoEvento } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
+import { pestanasPublicar, type PestanaPublicar } from "./pestanas";
 import { avisoSchema, eventoSchema, type Alcance } from "./schema";
 
-export type PestanaPublicar = "aviso" | "evento" | "publicados";
+
+const TEXTO_PESTANA: Record<PestanaPublicar, string> = { aviso: "Aviso", evento: "Evento", publicados: "Publicados" };
+
+function subtitulo(permitidas: PublicacionPermitida[], area: string): string {
+  if (permitidas.length === 0) return "Revisá, renová o quitá lo que se publicó en el Centro";
+  if (permitidas.every((p) => p.alcance === "AREA")) return `Como referente publicás para ${area}`;
+  if (permitidas.every((p) => p.alcance === "CENTRO")) return "Podés publicar para todo el Centro o para áreas";
+  return "A quién llega lo que publicás depende del tipo";
+}
 
 export function PantallaPublicar({ sectores, pestanaInicial }: { sectores: Sector[]; pestanaInicial: PestanaPublicar }) {
   const usuario = useUsuario();
-  const [pestana, setPestana] = useState<PestanaPublicar>(pestanaInicial);
-  const alcance: Alcance = { general: tiene(usuario, "PUBLICAR_GENERAL"), sectorPropio: usuario.sector.id };
+  const pestanas = pestanasPublicar(usuario.publicacion);
+  const [pestana, setPestana] = useState<PestanaPublicar>(pestanas.includes(pestanaInicial) ? pestanaInicial : pestanas[0]);
+  const alcance: Alcance = { porTipo: alcancesDe(usuario), sectorPropio: usuario.sector.id };
 
   return (
     <>
-      <Encabezado
-        titulo="Publicar"
-        subtitulo={alcance.general ? "Podés publicar para todo el Centro o para sectores" : `Como referente publicás para ${usuario.sector.nombre}`}
-        volver="/mas"
-      />
+      <Encabezado titulo="Publicar" subtitulo={subtitulo(usuario.publicacion ?? [], usuario.sector.nombre)} volver="/mas" />
       <Contenido>
         <Pestanas
           etiqueta="Qué publicar"
-          opciones={[
-            { valor: "aviso", texto: "Aviso" },
-            { valor: "evento", texto: "Evento" },
-            { valor: "publicados", texto: "Publicados" },
-          ]}
+          opciones={pestanas.map((p) => ({ valor: p, texto: TEXTO_PESTANA[p] }))}
           activa={pestana}
           alCambiar={setPestana}
           panel="panel-publicar"
         />
         <div id="panel-publicar" role="tabpanel">
-          {pestana === "aviso" && <FormAviso sectores={sectores} alcance={alcance} alPublicar={() => setPestana("publicados")} />}
-          {pestana === "evento" && <FormEvento sectores={sectores} alcance={alcance} />}
-          {pestana === "publicados" && <Publicados />}
+          {pestana === "aviso" && (
+            <FormAviso
+              sectores={sectores}
+              alcance={alcance}
+              tipos={permitidos(usuario, TIPOS_AVISO)}
+              alPublicar={() => setPestana("publicados")}
+            />
+          )}
+          {pestana === "evento" && <FormEvento sectores={sectores} alcance={alcance} tipos={permitidos(usuario, TIPOS_EVENTO)} />}
+          {pestana === "publicados" && <Publicados publicaAvisos={pestanas.includes("aviso")} />}
         </div>
       </Contenido>
     </>
   );
 }
 
-/** "¿Para quién?": con PUBLICAR_GENERAL, cualquier sector (ninguno = todo el Centro). El referente ve solo el suyo. */
-function Destinatarios({ sectores, alcance, error }: { sectores: Sector[]; alcance: Alcance; error?: string }) {
+/** Solo los tipos que la persona puede publicar; el elegido decide a quién puede llegar. */
+function SelectorTipo<T extends TipoAviso | TipoEvento>({
+  leyenda,
+  tipos,
+  elegido,
+  alElegir,
+  error,
+  ayuda,
+}: {
+  leyenda: string;
+  tipos: (PublicacionPermitida & { tipo: T })[];
+  elegido: T;
+  alElegir: (t: T) => void;
+  error?: string;
+  ayuda?: string;
+}) {
+  return (
+    <GrupoOpciones nombre="tipo" leyenda={leyenda} error={error} ayuda={ayuda}>
+      {tipos.map((p) => (
+        <Opcion key={p.tipo}>
+          <input type="radio" name="tipo" value={p.tipo} checked={elegido === p.tipo} onChange={() => alElegir(p.tipo)} />{" "}
+          {ETIQUETA_TIPO[p.tipo]}
+        </Opcion>
+      ))}
+    </GrupoOpciones>
+  );
+}
+
+/**
+ * "¿Para quién?" según el alcance del tipo elegido: CENTRO, cualquier área (ninguna = todo el Centro);
+ * AREA (referente sin facultad para ese tipo), solo la suya.
+ */
+function Destinatarios({
+  sectores,
+  alcance,
+  sectorPropio,
+  error,
+}: {
+  sectores: Sector[];
+  alcance: AlcancePublicacion | undefined;
+  sectorPropio: number;
+  error?: string;
+}) {
   const usuario = useUsuario();
-  if (!alcance.general) {
+  if (alcance !== "CENTRO") {
     return (
       <GrupoOpciones nombre="sectorIds" leyenda="¿Para quién?" error={error} ayuda="Como referente, lo que publicás va a tu sector.">
         <Opcion>
-          <input type="checkbox" name="sectorIds" value={alcance.sectorPropio} checked readOnly aria-readonly="true" onClick={(e) => e.preventDefault()} />
+          <input type="checkbox" name="sectorIds" value={sectorPropio} checked readOnly aria-readonly="true" onClick={(e) => e.preventDefault()} />
           {usuario.sector.nombre}
         </Opcion>
       </GrupoOpciones>
@@ -82,9 +133,21 @@ function Destinatarios({ sectores, alcance, error }: { sectores: Sector[]; alcan
 
 const CAMPOS_AVISO = ["titulo", "cuerpo", "tipo", "fijado", "requiereLectura", "vigenteHasta", "sectorIds"] as const;
 
-function FormAviso({ sectores, alcance, alPublicar }: { sectores: Sector[]; alcance: Alcance; alPublicar: () => void }) {
+function FormAviso({
+  sectores,
+  alcance,
+  tipos,
+  alPublicar,
+}: {
+  sectores: Sector[];
+  alcance: Alcance;
+  tipos: (PublicacionPermitida & { tipo: TipoAviso })[];
+  alPublicar: () => void;
+}) {
   const avisar = useAvisos();
-  const { errores, general, ocupado, enviar } = useEnvio(CAMPOS_AVISO);
+  const { errores, general, ocupado, enviar } = useEnvio(CAMPOS_AVISO, { motivo403: true });
+  const [tipo, setTipo] = useState<TipoAviso>(tipos[0]?.tipo ?? "NOVEDAD");
+  const notifica = tipos.some((p) => p.tipo !== "NOVEDAD");
   return (
     <form
       noValidate
@@ -116,22 +179,14 @@ function FormAviso({ sectores, alcance, alPublicar }: { sectores: Sector[]; alca
       }}
     >
       <Mensaje tipo="error">{general}</Mensaje>
-      <GrupoOpciones
-        nombre="tipo"
+      <SelectorTipo
         leyenda="Tipo de aviso"
+        tipos={tipos}
+        elegido={tipo}
+        alElegir={setTipo}
         error={errores.tipo}
-        ayuda="Cambio de horario y Urgente envían una notificación a los destinatarios."
-      >
-        <Opcion>
-          <input type="radio" name="tipo" value="NOVEDAD" defaultChecked /> Novedad
-        </Opcion>
-        <Opcion>
-          <input type="radio" name="tipo" value="CAMBIO_HORARIO" /> Cambio de horario
-        </Opcion>
-        <Opcion>
-          <input type="radio" name="tipo" value="URGENTE" /> Urgente
-        </Opcion>
-      </GrupoOpciones>
+        ayuda={notifica ? "Cambio de horario y Urgente envían una notificación a los destinatarios." : undefined}
+      />
       <Campo nombre="titulo" etiqueta="Título" error={errores.titulo}>
         {(p) => <input {...p} maxLength={150} className={claseEntrada} />}
       </Campo>
@@ -149,7 +204,7 @@ function FormAviso({ sectores, alcance, alPublicar }: { sectores: Sector[]; alca
       <Campo nombre="vigenteHasta" etiqueta="Vigente hasta" error={errores.vigenteHasta} ayuda="Si lo dejás vacío vence a los 30 días. Máximo 180 días.">
         {(p) => <input {...p} type="date" className={claseEntrada} />}
       </Campo>
-      <Destinatarios sectores={sectores} alcance={alcance} error={errores.sectorIds} />
+      <Destinatarios sectores={sectores} alcance={alcance.porTipo[tipo]} sectorPropio={alcance.sectorPropio} error={errores.sectorIds} />
       <Boton type="submit" ancho ocupado={ocupado}>
         Publicar aviso
       </Boton>
@@ -159,11 +214,20 @@ function FormAviso({ sectores, alcance, alPublicar }: { sectores: Sector[]; alca
 
 const CAMPOS_EVENTO = ["titulo", "descripcion", "tipo", "lugar", "inicio", "fin", "recordatorioMinutos", "sectorIds"] as const;
 
-function FormEvento({ sectores, alcance }: { sectores: Sector[]; alcance: Alcance }) {
+function FormEvento({
+  sectores,
+  alcance,
+  tipos,
+}: {
+  sectores: Sector[];
+  alcance: Alcance;
+  tipos: (PublicacionPermitida & { tipo: TipoEvento })[];
+}) {
   const router = useRouter();
   const avisar = useAvisos();
-  const { errores, general, ocupado, enviar } = useEnvio(CAMPOS_EVENTO);
+  const { errores, general, ocupado, enviar } = useEnvio(CAMPOS_EVENTO, { motivo403: true });
   const [fin, setFin] = useState("");
+  const [tipo, setTipo] = useState<TipoEvento>(tipos[0]?.tipo ?? "EVENTO");
 
   return (
     <form
@@ -195,17 +259,7 @@ function FormEvento({ sectores, alcance }: { sectores: Sector[]; alcance: Alcanc
       }}
     >
       <Mensaje tipo="error">{general}</Mensaje>
-      <GrupoOpciones nombre="tipo" leyenda="Tipo de evento" error={errores.tipo}>
-        <Opcion>
-          <input type="radio" name="tipo" value="EVENTO" defaultChecked /> Evento
-        </Opcion>
-        <Opcion>
-          <input type="radio" name="tipo" value="CAPACITACION" /> Capacitación
-        </Opcion>
-        <Opcion>
-          <input type="radio" name="tipo" value="REUNION" /> Reunión
-        </Opcion>
-      </GrupoOpciones>
+      <SelectorTipo leyenda="Tipo de evento" tipos={tipos} elegido={tipo} alElegir={setTipo} error={errores.tipo} />
       <Campo nombre="titulo" etiqueta="Título" error={errores.titulo}>
         {(p) => <input {...p} maxLength={150} className={claseEntrada} />}
       </Campo>
@@ -244,7 +298,7 @@ function FormEvento({ sectores, alcance }: { sectores: Sector[]; alcance: Alcanc
           </select>
         )}
       </Campo>
-      <Destinatarios sectores={sectores} alcance={alcance} error={errores.sectorIds} />
+      <Destinatarios sectores={sectores} alcance={alcance.porTipo[tipo]} sectorPropio={alcance.sectorPropio} error={errores.sectorIds} />
       <Boton type="submit" ancho ocupado={ocupado}>
         Publicar evento
       </Boton>
@@ -253,13 +307,13 @@ function FormEvento({ sectores, alcance }: { sectores: Sector[]; alcance: Alcanc
 }
 
 /** Lo publicado: por vencer (con marca) y vigentes, con lecturas, renovar y quitar. */
-function Publicados() {
+function Publicados({ publicaAvisos }: { publicaAvisos: boolean }) {
   const usuario = useUsuario();
   const avisar = useAvisos();
-  const { ocupadoEn, correr } = useAccion();
+  const { ocupadoEn, correr } = useAccion({ motivo403: true });
   const [lecturas, setLecturas] = useState<Record<number, Lecturas>>({});
   const [confirmar, setConfirmar] = useState<number | null>(null);
-  // El backend decide qué administra cada uno: todo con PUBLICAR_GENERAL, lo propio para el referente.
+  // El backend decide qué administra cada uno: todo con MODERAR_AVISOS (Dirección y Calidad); si no, lo propio.
   const { datos, error, recargar } = useConsulta("publicados", async () => {
     const [porVencer, vigentes] = await Promise.all([api.avisos.porVencer(), api.avisos.publicados()]);
     return { porVencer, vigentes };
@@ -336,7 +390,7 @@ function Publicados() {
         {datos.vigentes.length ? (
           datos.vigentes.map(tarjeta)
         ) : (
-          <Vacio>Todavía no publicaste avisos. Usá la pestaña Aviso para empezar.</Vacio>
+          <Vacio>{publicaAvisos ? "Todavía no publicaste avisos. Usá la pestaña Aviso para empezar." : "No hay avisos vigentes."}</Vacio>
         )}
       </Seccion>
     </>

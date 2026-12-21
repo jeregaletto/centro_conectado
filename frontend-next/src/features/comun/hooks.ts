@@ -3,17 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 
-import { esApiError, mensajeAmigable } from "@/lib/api/errores";
+import { esApiError, mensajeAmigable, mensajeConMotivo } from "@/lib/api/errores";
 import { erroresDeZod, repartirCampos } from "./formularios";
 
 const MENSAJE_REVISAR = "Revisá los datos marcados.";
+
+export interface OpcionesErrores {
+  /** true: un 403 muestra el motivo del backend en vez del texto genérico (ver mensajeConMotivo). */
+  motivo403?: boolean;
+}
 
 /**
  * Envío de un formulario: valida con Zod, llama a la API y reparte los errores.
  * - Error de un campo (Zod o `campos` del backend) → debajo de ese campo.
  * - Si no hay campo → un mensaje arriba del formulario.
  */
-export function useEnvio(camposConocidos: readonly string[]) {
+export function useEnvio(camposConocidos: readonly string[], { motivo403 = false }: OpcionesErrores = {}) {
+  const traducir = motivo403 ? mensajeConMotivo : mensajeAmigable;
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -47,15 +53,15 @@ export function useEnvio(camposConocidos: readonly string[]) {
       try {
         return await accion(validado.data);
       } catch (e) {
-        if (esApiError(e) && e.campos) aplicarCampos(e.campos, mensajeAmigable(e));
-        else setGeneral(mensajeAmigable(e));
+        if (esApiError(e) && e.campos) aplicarCampos(e.campos, traducir(e));
+        else setGeneral(traducir(e));
         return undefined;
       } finally {
         enCurso.current = false;
         setOcupado(false);
       }
     },
-    [aplicarCampos],
+    [aplicarCampos, traducir],
   );
 
   const limpiar = useCallback(() => {
@@ -117,18 +123,18 @@ export function useConsulta<T>(clave: string, consulta: () => Promise<T>, inicia
 }
 
 /** Acción de un botón suelto (no formulario): evita doble toque y devuelve el error amigable. */
-export function useAccion() {
+export function useAccion({ motivo403 = false }: OpcionesErrores = {}) {
   const [ocupadoEn, setOcupadoEn] = useState<string | null>(null);
   const correr = useCallback(async <R,>(id: string, accion: () => Promise<R>): Promise<{ ok: true; valor: R } | { ok: false; error: string }> => {
     setOcupadoEn(id);
     try {
       return { ok: true, valor: await accion() };
     } catch (e) {
-      return { ok: false, error: mensajeAmigable(e) };
+      return { ok: false, error: motivo403 ? mensajeConMotivo(e) : mensajeAmigable(e) };
     } finally {
       setOcupadoEn(null);
     }
-  }, []);
+  }, [motivo403]);
   return { ocupadoEn, correr };
 }
 

@@ -9,11 +9,12 @@ import { Mensaje } from "@/components/ui/Mensaje";
 import { useEnvio } from "@/features/comun/hooks";
 import { api } from "@/lib/api";
 import { esApiError, SIN_CONEXION } from "@/lib/api/errores";
+import { FACULTADES } from "@/lib/facultades";
 import { saludo } from "@/lib/fechas";
 import { COLOR_ROL, destinoInicial, menuPara, PANTALLAS } from "@/lib/permisos";
 import type { UsuarioActual } from "@/lib/tipos";
 import type { DatosDemo } from "./credencialesDemo";
-import { BASE_COMPLETA, PERMISOS_DEMO, QUE_PUEDE } from "./demo";
+import { BASE_COMPLETA, PERMISOS_DEMO, publicacionDemo, QUE_PUEDE } from "./demo";
 import { cambiarPasswordSchema, loginSchema } from "./schema";
 import { SelectorDemo } from "./SelectorDemo";
 import { cerrarSesion, iniciarSesion } from "./sesion";
@@ -148,6 +149,8 @@ function PanelLogin({
         vista: prueba.rol === "MAESTRANZA" ? "SIMPLE" : "COMPLETA",
         sector: { id: 0, codigo: "", nombre: prueba.sector },
         permisos: PERMISOS_DEMO[prueba.rol],
+        facultades: prueba.facultades,
+        publicacion: publicacionDemo(prueba.rol, prueba.facultades),
         debeCambiarPassword: false,
         areaConfirmada: true,
       });
@@ -278,7 +281,10 @@ function PanelClave({ alGuardar }: { alGuardar: (u: UsuarioActual) => void }) {
 /** Vista previa del rol cuando el backend no responde (modo demo). No navega a la app. */
 function PanelVista({ usuario, alOtroRol }: { usuario: UsuarioActual; alOtroRol: () => void }) {
   const simple = usuario.vista === "SIMPLE";
-  const puede = BASE_COMPLETA.concat(usuario.permisos.map((p) => QUE_PUEDE[p]));
+  const puede = BASE_COMPLETA.concat(
+    usuario.permisos.map((p) => QUE_PUEDE[p]),
+    (usuario.facultades ?? []).map((f) => FACULTADES[f].descripcion),
+  );
   return (
     <section aria-labelledby="titulo-vista">
       <Mensaje tipo="info">

@@ -20,6 +20,7 @@ export type Vista = "COMPLETA" | "SIMPLE";
 export type Permiso =
   | "PUBLICAR_GENERAL"
   | "PUBLICAR_SECTOR"
+  | "MODERAR_AVISOS"
   | "VER_LECTURAS"
   | "GESTIONAR_TAREAS_GENERAL"
   | "GESTIONAR_TAREAS_SECTOR"
@@ -27,6 +28,26 @@ export type Permiso =
   | "GESTIONAR_BIBLIOTECA"
   | "GESTIONAR_USUARIOS"
   | "VER_TODOS_LOS_PEDIDOS";
+
+/** FacultadPublicacion: se asigna a personas (Gestión → Usuarios), no a roles. */
+export type FacultadPublicacion =
+  | "PUBLICA_CAMBIOS_HORARIO"
+  | "PUBLICA_NOVEDADES_Y_PROTOCOLOS"
+  | "PUBLICA_CAPACITACIONES"
+  | "PUBLICA_URGENTES";
+
+/** TipoPublicacion: los tipos de aviso y de evento juntos (los nombres coinciden con TipoAviso y TipoEvento). */
+export type TipoPublicacion = "NOVEDAD" | "CAMBIO_HORARIO" | "URGENTE" | "EVENTO" | "CAPACITACION" | "REUNION";
+
+/** AlcancePublicacion: CENTRO = todo el Centro o las áreas que elija; AREA = solo su área. */
+export type AlcancePublicacion = "CENTRO" | "AREA";
+
+/** PublicacionPermitidaDto */
+export interface PublicacionPermitida {
+  tipo: TipoPublicacion;
+  etiqueta: string;
+  alcance: AlcancePublicacion;
+}
 
 /** SectorResumenDto */
 export interface SectorResumen {
@@ -47,6 +68,10 @@ export interface UsuarioActual {
   vista: Vista;
   sector: SectorResumen;
   permisos: Permiso[];
+  /** Leídas de la base en cada GET /auth/me: un cambio de Gestión rige en la próxima pantalla. */
+  facultades: FacultadPublicacion[];
+  /** Qué tipos puede publicar y hasta dónde (rol + facultades). Vacío: no publica nada. */
+  publicacion: PublicacionPermitida[];
   debeCambiarPassword: boolean;
   /** false: en este ingreso tiene que confirmar su área o elegir otra (altas nuevas). */
   areaConfirmada: boolean;
@@ -136,6 +161,22 @@ export interface UsuarioAdmin {
   activo: boolean;
   debeCambiarPassword: boolean;
   creadoEn: FechaHora;
+  facultades: FacultadPublicacion[];
+}
+
+/** AsignarFacultadesRequest (PUT /api/admin/usuarios/{id}/facultades): las que la persona tiene que quedar teniendo. */
+export interface AsignarFacultadesRequest {
+  facultades: FacultadPublicacion[];
+}
+
+/** FacultadAuditoriaDto */
+export interface FacultadAuditoria {
+  id: number;
+  facultad: FacultadPublicacion;
+  accion: "ASIGNADA" | "QUITADA";
+  actorId: number;
+  actor: string;
+  fecha: FechaHora;
 }
 
 /** CrearUsuarioRequest */

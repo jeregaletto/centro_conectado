@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 
+import { FACULTADES } from "@/lib/facultades";
 import { COLOR_ROL } from "@/lib/permisos";
 import type { UsuarioDemo } from "./demo";
 
@@ -45,6 +46,15 @@ export function SelectorDemo({ usuarios, alElegir, ocupado = false }: Props) {
                   {d.etiqueta} · {d.puesto}
                 </span>
                 <span className="block text-[15px] text-tinta-suave">{d.sector}</span>
+                {d.facultades.length > 0 && (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {d.facultades.map((f) => (
+                      <span key={f} className="rounded-full bg-pared px-2 py-0.5 text-sm font-bold">
+                        {FACULTADES[f].etiqueta}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
               <span className="text-[15px] font-bold">Entrar</span>
             </button>

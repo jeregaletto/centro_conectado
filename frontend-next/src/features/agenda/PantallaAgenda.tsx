@@ -12,7 +12,7 @@ import { useAccion, useConsulta } from "@/features/comun/hooks";
 import { api } from "@/lib/api";
 import { TIPO_EVENTO } from "@/lib/etiquetas";
 import { diaDe, fecha, fechaHora, fechaLarga, hora, hoy, sumarDias } from "@/lib/fechas";
-import { puedePublicar } from "@/lib/permisos";
+import { permitidos, TIPOS_EVENTO } from "@/lib/facultades";
 import type { Evento, Fecha } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
 
@@ -72,7 +72,7 @@ export function PantallaAgenda({ hoy: hoyDia, desdeInicial, eventosIniciales, ev
           <Boton variante="secundario" tamano="chico" onClick={() => setDesde(sumarDias(desde, 7))}>
             Semana siguiente
           </Boton>
-          {puedePublicar(usuario) && (
+          {permitidos(usuario, TIPOS_EVENTO).length > 0 && (
             <EnlaceBoton href="/publicar?tipo=evento" tamano="chico">
               Nuevo evento
             </EnlaceBoton>

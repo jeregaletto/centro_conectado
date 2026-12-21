@@ -78,3 +78,12 @@ export function mensajeAmigable(e: unknown): string {
   if (e.status >= 500) return MENSAJES.generico;
   return e.mensaje || MENSAJES.generico;
 }
+
+/**
+ * Como mensajeAmigable, pero un 403 muestra el motivo que manda el backend (p. ej. qué facultad falta para publicar
+ * ese tipo). Solo para pantallas donde el 403 es una regla de negocio con un mensaje propio.
+ */
+export function mensajeConMotivo(e: unknown): string {
+  if (esApiError(e) && e.status === 403 && e.mensaje) return e.mensaje;
+  return mensajeAmigable(e);
+}
