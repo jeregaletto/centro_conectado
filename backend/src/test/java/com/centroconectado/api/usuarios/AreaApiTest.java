@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.centroconectado.api.notificaciones.NotificacionRepository;
@@ -31,14 +34,24 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Elección del área por la propia persona y sus barreras. Cada test crea sus propias personas y corre en una
- * transacción que se deshace al final: no cambia el seed que usan los demás tests.
+ * Elección del área por la propia persona y sus barreras. Cada test crea sus propias personas, usa su propia IP (los
+ * intentos fallidos del código de uno no bloquean a otro) y corre en una transacción que se deshace al final: no
+ * cambia el seed que usan los demás tests.
+ *
+ * <p>Cambiar de área exige el código de acceso del área nueva (el de la demo, que el seed guarda hasheado en cada
+ * área). No lo piden la primera elección ni confirmar la misma área.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
 class AreaApiTest {
+
+    /** El de application.yml (app.demo.codigo-acceso-area). */
+    private static final String CODIGO_DEMO = "123CENTRO";
+    private static final AtomicInteger IPS = new AtomicInteger(1);
+
+    private final String ip = "10.2.0." + IPS.getAndIncrement();
 
     @Autowired
     private MockMvc mvc;
@@ -77,8 +90,12 @@ class AreaApiTest {
         assertThat(confirmado.get("usuario").get("areaConfirmada").asBoolean()).isTrue();
         assertThat(confirmado.get("usuario").get("sector").get("codigo").asText()).isEqualTo("NEURO_PEDIATRICA");
 
-        // Confirmar no gasta el cambio del día: puede elegir otra área enseguida.
-        elegir(confirmado.get("token").asText(), sector("CENTRO_DE_DIA").getId())
+        // Confirmar no gasta el cambio del día: puede elegir otra área enseguida. Ya confirmada, cambiar pide código.
+        String confirmadoToken = confirmado.get("token").asText();
+        elegir(confirmadoToken, sector("CENTRO_DE_DIA").getId())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value(AreaService.CODIGO_REQUERIDO));
+        elegir(confirmadoToken, sector("CENTRO_DE_DIA").getId(), CODIGO_DEMO)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.sector.codigo").value("CENTRO_DE_DIA"));
     }
@@ -88,7 +105,7 @@ class AreaApiTest {
         Usuario u = crear(Rol.PROFESIONAL, "NEURO_ADULTOS");
         String viejo = login(u.getUsuario());
 
-        String nuevo = json.readTree(elegir(viejo, sector("TRAUMATOLOGIA").getId())
+        String nuevo = json.readTree(elegir(viejo, sector("TRAUMATOLOGIA").getId(), CODIGO_DEMO)
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).get("token").asText();
 
@@ -121,8 +138,10 @@ class AreaApiTest {
     @Test
     void direccionYCalidadNoCambianSuAreaSolas() throws Exception {
         long trauma = sector("TRAUMATOLOGIA").getId();
-        elegir(login("direccion"), trauma).andExpect(status().isForbidden());
-        elegir(login("comunicacion"), trauma).andExpect(status().isForbidden());
+        // Ni con el código: su área la asigna Gestión.
+        elegir(login("direccion"), trauma, CODIGO_DEMO).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Tu área la asigna Gestión. Pedile el cambio a Dirección o a Calidad"));
+        elegir(login("comunicacion"), trauma, CODIGO_DEMO).andExpect(status().isForbidden());
     }
 
     @Test
@@ -131,12 +150,13 @@ class AreaApiTest {
         u.setAreaCambiadaEn(LocalDateTime.now(clock).minusHours(23));
         String token = login(u.getUsuario());
 
+        // El límite de 24 h se controla antes que el código: el rechazo no gasta intentos.
         elegir(token, sector("CARDIOLOGIA").getId())
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.startsWith("Ya cambiaste de área hace poco")));
 
         u.setAreaCambiadaEn(LocalDateTime.now(clock).minusHours(25));
-        elegir(token, sector("CARDIOLOGIA").getId()).andExpect(status().isOk());
+        elegir(token, sector("CARDIOLOGIA").getId(), CODIGO_DEMO).andExpect(status().isOk());
     }
 
     @Test
@@ -146,7 +166,7 @@ class AreaApiTest {
         suelo.setReferente(ref);
         String token = login(ref.getUsuario());
 
-        elegir(token, sector("TRAUMATOLOGIA").getId())
+        elegir(token, sector("TRAUMATOLOGIA").getId(), CODIGO_DEMO)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.usuario.rol").value("PROFESIONAL"))
                 .andExpect(jsonPath("$.usuario.permisos").isEmpty());
@@ -159,6 +179,77 @@ class AreaApiTest {
                     assertThat(n.getTipo()).isEqualTo(TipoNotificacion.CAMBIO_AREA);
                     assertThat(n.getTitulo()).contains(ref.getNombreCompleto());
                 });
+    }
+
+    @Test
+    void cambiarDeAreaSinCodigoEs403YNoCambiaNada() throws Exception {
+        for (Rol rol : new Rol[] {Rol.PROFESIONAL, Rol.MAESTRANZA, Rol.ADMINISTRATIVO, Rol.REFERENTE}) {
+            Usuario u = crear(rol, "MANTENIMIENTO");
+            String token = login(u.getUsuario());
+            elegir(token, sector("TRAUMATOLOGIA").getId())
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.mensaje").value(AreaService.CODIGO_REQUERIDO))
+                    .andExpect(jsonPath("$.token").doesNotExist());
+            // Sigue en su área, con su token de siempre, y sin cambios registrados.
+            mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sector.codigo").value("MANTENIMIENTO"))
+                    .andExpect(jsonPath("$.rol").value(rol.name()));
+            assertThat(cambios.findByUsuarioIdOrderByCambiadoEnDesc(u.getId())).as(rol.name()).isEmpty();
+        }
+    }
+
+    @Test
+    void conUnCodigoMaloEs403ConElMensajeDeVerOtraAreaYNoCambia() throws Exception {
+        Usuario u = crear(Rol.MAESTRANZA, "MANTENIMIENTO");
+        String token = login(u.getUsuario());
+        elegir(token, sector("TRAUMATOLOGIA").getId(), "no-es-el-codigo")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("El código de acceso no es válido. Pedíselo a tu referente."));
+        mvc.perform(get("/api/auth/me").header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(jsonPath("$.sector.codigo").value("MANTENIMIENTO"));
+        assertThat(cambios.findByUsuarioIdOrderByCambiadoEnDesc(u.getId())).isEmpty();
+    }
+
+    @Test
+    void laPrimeraEleccionNoPideCodigoAunqueSeaOtraArea() throws Exception {
+        Usuario u = crear(Rol.PROFESIONAL, "NEURO_ADULTOS");
+        u.setAreaConfirmada(false);
+        elegir(login(u.getUsuario()), sector("TRAUMATOLOGIA").getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.usuario.sector.codigo").value("TRAUMATOLOGIA"))
+                .andExpect(jsonPath("$.usuario.areaConfirmada").value(true));
+    }
+
+    @Test
+    void despuesDeCincoCodigosMalEs429ConRetryAfterYElContadorEsElDeVerOtraArea() throws Exception {
+        Usuario u = crear(Rol.MAESTRANZA, "MANTENIMIENTO");
+        String token = login(u.getUsuario());
+        long trauma = sector("TRAUMATOLOGIA").getId();
+        for (int i = 0; i < 4; i++) {
+            elegir(token, trauma, "mal-" + i).andExpect(status().isForbidden());
+        }
+        // El quinto, por "Ver otra área": los mismos contadores.
+        mvc.perform(conIp(post("/api/puesto/acceso-area")).header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("sectorId", trauma, "codigo", "mal-4"))))
+                .andExpect(status().isForbidden());
+
+        // Bloqueado: 429 por el manejador central, aunque ahora el código sea el correcto, y no cambia de área.
+        elegir(token, trauma, CODIGO_DEMO)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string(HttpHeaders.RETRY_AFTER, "600"))
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.token").doesNotExist());
+        assertThat(cambios.findByUsuarioIdOrderByCambiadoEnDesc(u.getId())).isEmpty();
+    }
+
+    @Test
+    void unCodigoDemasiadoLargoEs400() throws Exception {
+        String token = login(crear(Rol.PROFESIONAL, "NEURO_ADULTOS").getUsuario());
+        elegir(token, sector("TRAUMATOLOGIA").getId(), "x".repeat(65))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.codigo").value("El código es demasiado largo"));
     }
 
     @Test
@@ -234,9 +325,22 @@ class AreaApiTest {
     }
 
     private ResultActions elegir(String token, long sectorId) throws Exception {
-        return mvc.perform(put("/api/auth/area").header(HttpHeaders.AUTHORIZATION, bearer(token))
+        return mvc.perform(conIp(put("/api/auth/area")).header(HttpHeaders.AUTHORIZATION, bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("sectorId", sectorId))));
+    }
+
+    private ResultActions elegir(String token, long sectorId, String codigo) throws Exception {
+        return mvc.perform(conIp(put("/api/auth/area")).header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("sectorId", sectorId, "codigo", codigo))));
+    }
+
+    private MockHttpServletRequestBuilder conIp(MockHttpServletRequestBuilder pedido) {
+        return pedido.with(r -> {
+            r.setRemoteAddr(ip);
+            return r;
+        });
     }
 
     private String login(String usuario) throws Exception {
