@@ -78,7 +78,26 @@ public class AccesoAreaService {
         if (sectorId.equals(p.sectorId())) {
             throw new ReglaNegocioException("Es tu área: no hace falta código");
         }
-        String claveUsuario = CLAVE_USUARIO + p.id();
+        Sector sector = verificarCodigo(sectorId, codigo, p.id(), ip);
+        JwtService.TokenEmitido token = jwtService.emitirDesbloqueoArea(p.id(), sector.getId(), duracion);
+        return new DesbloqueoAreaDto(sector.getId(), sector.getNombre(), token.token(), token.expiraEn());
+    }
+
+    /**
+     * Comprueba el código de acceso de un área. Lo usan "Ver otra área" (desbloqueo de solo lectura) y "Cambiar de
+     * área" (AreaService): el mismo hash por área y el mismo límite de intentos, con los mismos contadores, así
+     * probar códigos por un camino también cuenta para el otro.
+     *
+     * <ul>
+     *   <li>Con el tope de intentos alcanzado (por persona o por IP): 429 con Retry-After, sin comparar nada.</li>
+     *   <li>Código incorrecto, o área inexistente o sin código: 403 con el mismo mensaje, y suma un fallo.</li>
+     *   <li>Código correcto: limpia los fallos y devuelve el área.</li>
+     * </ul>
+     *
+     * @param ip dirección del cliente que hizo el pedido, para el límite de intentos por IP.
+     */
+    public Sector verificarCodigo(Long sectorId, String codigo, Long usuarioId, String ip) {
+        String claveUsuario = CLAVE_USUARIO + usuarioId;
         String claveIp = CLAVE_IP + (ip == null ? "" : ip);
         long espera = Math.max(intentos.segundosBloqueado(claveUsuario), intentos.segundosBloqueado(claveIp));
         if (espera > 0) {
@@ -89,7 +108,7 @@ public class AccesoAreaService {
         Sector sector = sectorRepository.findById(sectorId).orElse(null);
         String hash = sector == null ? null : sector.getCodigoAccesoHash();
         // Siempre una comparación BCrypt (tiempo parejo), y solo vale si el área tiene su propio hash.
-        boolean coincide = passwordEncoder.matches(codigo, hash != null ? hash : hashDeRelleno);
+        boolean coincide = passwordEncoder.matches(codigo == null ? "" : codigo, hash != null ? hash : hashDeRelleno);
         if (!coincide || hash == null) {
             intentos.registrarFallo(claveUsuario);
             intentos.registrarFallo(claveIp);
@@ -99,8 +118,7 @@ public class AccesoAreaService {
         // tienen por qué terminar bloqueando a todos. El límite por persona sigue cortando a quien prueba códigos.
         intentos.registrarExito(claveUsuario);
         intentos.registrarExito(claveIp);
-        JwtService.TokenEmitido token = jwtService.emitirDesbloqueoArea(p.id(), sector.getId(), duracion);
-        return new DesbloqueoAreaDto(sector.getId(), sector.getNombre(), token.token(), token.expiraEn());
+        return sector;
     }
 
     /**

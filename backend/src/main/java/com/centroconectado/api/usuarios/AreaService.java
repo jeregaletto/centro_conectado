@@ -6,6 +6,7 @@ import com.centroconectado.api.common.exception.RecursoNoEncontradoException;
 import com.centroconectado.api.common.exception.ReglaNegocioException;
 import com.centroconectado.api.notificaciones.NotificacionService;
 import com.centroconectado.api.notificaciones.TipoNotificacion;
+import com.centroconectado.api.puesto.AccesoAreaService;
 import com.centroconectado.api.security.JwtService;
 import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.dto.ElegirAreaRequest;
@@ -33,6 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Dirección y Calidad no cambian su área solas: la suya la asigna Gestión;</li>
  *   <li>elegir un área no da rol ni permisos: un referente que se va de su área vuelve a ser profesional;</li>
  *   <li>un cambio cada 24 h; confirmar la misma área no cuenta;</li>
+ *   <li>cambiar de área exige el código de acceso del área nueva (el mismo hash por área y el mismo límite de
+ *       intentos que "Ver otra área", en AccesoAreaService). No lo piden la primera elección (areaConfirmada en
+ *       false: la persona todavía no confirmó la que le cargaron) ni confirmar la misma área. Dirección y Calidad no
+ *       llegan acá: su área la asigna Gestión;</li>
  *   <li>cada cambio queda registrado, le avisa al referente del área nueva e invalida los tokens anteriores.</li>
  * </ul>
  */
@@ -40,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AreaService {
 
     static final Duration ESPERA_ENTRE_CAMBIOS = Duration.ofHours(24);
+    static final String CODIGO_REQUERIDO = "Para cambiar de área ingresá el código de acceso del área nueva.";
     private static final Set<Rol> AREA_ASIGNADA_POR_GESTION = EnumSet.of(Rol.DIRECCION, Rol.COMUNICACION);
     private static final DateTimeFormatter FORMATO = DateTimeFormatter.ofPattern("dd/MM 'a las' HH:mm");
 
@@ -49,26 +55,31 @@ public class AreaService {
     private final NotificacionService notificacionService;
     private final JwtService jwtService;
     private final FacultadService facultadService;
+    private final AccesoAreaService accesoArea;
     private final Clock clock;
 
     public AreaService(UsuarioRepository usuarioRepository, SectorRepository sectorRepository,
                        CambioAreaRepository cambioAreaRepository, NotificacionService notificacionService,
-                       JwtService jwtService, FacultadService facultadService, Clock clock) {
+                       JwtService jwtService, FacultadService facultadService, AccesoAreaService accesoArea,
+                       Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.sectorRepository = sectorRepository;
         this.cambioAreaRepository = cambioAreaRepository;
         this.notificacionService = notificacionService;
         this.jwtService = jwtService;
         this.facultadService = facultadService;
+        this.accesoArea = accesoArea;
         this.clock = clock;
     }
 
     /**
      * La persona confirma su área o elige otra. Devuelve un token nuevo con el área elegida: los anteriores
      * dejan de valer.
+     *
+     * @param ip dirección del cliente, para el límite de intentos del código por IP.
      */
     @Transactional
-    public LoginResponse elegir(UsuarioAutenticado principal, ElegirAreaRequest request) {
+    public LoginResponse elegir(UsuarioAutenticado principal, ElegirAreaRequest request, String ip) {
         Usuario u = usuarioRepository.findById(principal.id())
                 .filter(Usuario::isActivo)
                 .orElseThrow(() -> new NoAutenticadoException("Tu usuario ya no está activo"));
@@ -96,6 +107,13 @@ public class AreaService {
                 throw new ReglaNegocioException("Ya cambiaste de área hace poco. Vas a poder cambiarla de nuevo el "
                         + habilitado.format(FORMATO) + ". Si es urgente, pedíselo a tu referente");
             }
+        }
+        // Al final de las reglas: un pedido que igual se rechazaría no gasta intentos del código.
+        if (u.isAreaConfirmada()) {
+            if (request.codigo() == null || request.codigo().isBlank()) {
+                throw new AccesoDenegadoException(CODIGO_REQUERIDO);
+            }
+            accesoArea.verificarCodigo(nuevo.getId(), request.codigo().strip(), u.getId(), ip);
         }
 
         if (u.getRol() == Rol.REFERENTE) {

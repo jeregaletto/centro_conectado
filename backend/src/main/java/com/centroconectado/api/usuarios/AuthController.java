@@ -64,12 +64,14 @@ public class AuthController {
     }
 
     /**
-     * La persona confirma su área o elige otra (solo las seleccionables). Devuelve un token nuevo con el área
-     * elegida: los anteriores dejan de valer.
+     * La persona confirma su área o elige otra (solo las seleccionables). Cambiarla exige el código de acceso del
+     * área nueva, salvo en la primera elección (lo valida el servicio). Devuelve un token nuevo con el área elegida:
+     * los anteriores dejan de valer. La IP es la de quien llama: detrás del proxy de Next, la del servidor de Next
+     * (igual que en POST /api/puesto/acceso-area).
      */
     @PutMapping("/area")
     public LoginResponse elegirArea(@AuthenticationPrincipal UsuarioAutenticado principal,
-                                   @Valid @RequestBody ElegirAreaRequest request) {
-        return areaService.elegir(principal, request);
+                                   @Valid @RequestBody ElegirAreaRequest request, HttpServletRequest http) {
+        return areaService.elegir(principal, request, http.getRemoteAddr());
     }
 }

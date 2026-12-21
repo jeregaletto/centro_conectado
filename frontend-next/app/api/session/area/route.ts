@@ -9,7 +9,8 @@ import { COOKIE_RECORDAR, COOKIE_TOKEN } from "@/lib/sesion";
 import type { LoginResponse } from "@/lib/tipos";
 
 /**
- * PUT /api/session/area → la persona confirma su área o elige otra (PUT /api/auth/area del backend).
+ * PUT /api/session/area → la persona confirma su área o elige otra (PUT /api/auth/area del backend), con el código de
+ * acceso del área nueva cuando cambia (lo exige y lo valida el backend).
  * El backend invalida los tokens anteriores (llevan el área vieja) y devuelve uno nuevo: acá se guarda en la
  * cookie HttpOnly, con la misma duración que la anterior. Responde { usuario }; el token nunca va al navegador.
  */
@@ -37,15 +38,19 @@ export async function PUT(request: NextRequest) {
   }
   const datos = elegirAreaSchema.safeParse(cuerpo);
   if (!datos.success) {
-    return error(400, "Revisá los datos ingresados", { sectorId: datos.error.issues[0]?.message ?? "Elegí tu área" });
+    const problema = datos.error.issues[0];
+    const campo = problema?.path[0] === "codigo" ? "codigo" : "sectorId";
+    return error(400, "Revisá los datos ingresados", { [campo]: problema?.message ?? "Elegí tu área" });
   }
+  // El código va solo si vino: el backend decide si hace falta y lo valida (nunca acá).
+  const pedido = datos.data.codigo ? { sectorId: datos.data.sectorId, codigo: datos.data.codigo } : { sectorId: datos.data.sectorId };
 
   let res: Response;
   try {
     res = await fetch(`${BACKEND_URL}/api/auth/area`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ sectorId: datos.data.sectorId }),
+      body: JSON.stringify(pedido),
       cache: "no-store",
     });
   } catch {
@@ -54,9 +59,13 @@ export async function PUT(request: NextRequest) {
 
   const respuesta: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    return NextResponse.json(respuesta ?? { status: res.status, mensaje: MENSAJES.generico, campos: null }, {
+    const salida = NextResponse.json(respuesta ?? { status: res.status, mensaje: MENSAJES.generico, campos: null }, {
       status: res.status,
     });
+    // Después de un 429 (demasiados códigos), el navegador necesita saber cuánto esperar: solo segundos enteros.
+    const reintentar = res.headers.get("retry-after");
+    if (reintentar && /^\d{1,6}$/.test(reintentar)) salida.headers.set("retry-after", reintentar);
+    return salida;
   }
   if (!esLoginResponse(respuesta)) return error(502, MENSAJES.generico);
 
