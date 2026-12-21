@@ -1,10 +1,12 @@
 package com.centroconectado.api.usuarios;
 
 public enum Permiso {
-    /** Publicar avisos y eventos para cualquier sector o para todo el Centro. */
+    /** Publicar todo tipo de aviso y evento, para cualquier área o para todo el Centro (Dirección y Subgerencia). */
     PUBLICAR_GENERAL,
-    /** Publicar avisos y eventos solo para el propio sector (referentes). */
+    /** Publicar novedades, urgentes, eventos y reuniones solo para el propio sector (referentes). */
     PUBLICAR_SECTOR,
+    /** Moderar lo que publicaron otros: renovar y dar de baja avisos y eventos ajenos, ver todos los publicados. */
+    MODERAR_AVISOS,
     /** Ver quién leyó un aviso. */
     VER_LECTURAS,
     /** ABM de tareas de puesto de cualquier sector. */

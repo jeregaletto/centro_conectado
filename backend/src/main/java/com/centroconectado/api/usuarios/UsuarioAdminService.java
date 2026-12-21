@@ -3,6 +3,8 @@ package com.centroconectado.api.usuarios;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,20 +26,26 @@ public class UsuarioAdminService {
     private final SectorRepository sectorRepository;
     private final PasswordEncoder passwordEncoder;
     private final AreaService areaService;
+    private final FacultadService facultadService;
     private final Clock clock;
 
     public UsuarioAdminService(UsuarioRepository usuarioRepository, SectorRepository sectorRepository,
-                               PasswordEncoder passwordEncoder, AreaService areaService, Clock clock) {
+                               PasswordEncoder passwordEncoder, AreaService areaService,
+                               FacultadService facultadService, Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.sectorRepository = sectorRepository;
         this.passwordEncoder = passwordEncoder;
         this.areaService = areaService;
+        this.facultadService = facultadService;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public List<UsuarioAdminDto> listar() {
-        return usuarioRepository.findAllConSector().stream().map(UsuarioAdminDto::de).toList();
+        Map<Long, Set<FacultadPublicacion>> facultades = facultadService.porUsuario();
+        return usuarioRepository.findAllConSector().stream()
+                .map(u -> UsuarioAdminDto.de(u, facultades.getOrDefault(u.getId(), Set.of())))
+                .toList();
     }
 
     @Transactional
@@ -54,7 +62,7 @@ public class UsuarioAdminService {
         u.setTelefono(req.telefono());
         u.setInterno(req.interno());
         u.setDebeCambiarPassword(true);
-        return UsuarioAdminDto.de(usuarioRepository.save(u));
+        return UsuarioAdminDto.de(usuarioRepository.save(u), Set.of());
     }
 
     @Transactional
@@ -80,7 +88,7 @@ public class UsuarioAdminService {
         u.setActivo(req.activo());
         areaService.registrarCambioPorGestion(u, sectorAnterior, rolAnterior,
                 usuarioRepository.getReferenceById(actor.id()));
-        return UsuarioAdminDto.de(u);
+        return UsuarioAdminDto.de(u, facultadService.de(u.getId()));
     }
 
     @Transactional

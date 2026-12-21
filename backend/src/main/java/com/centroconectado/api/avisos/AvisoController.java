@@ -28,7 +28,10 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/avisos")
 public class AvisoController {
 
-    private static final String PUEDE_PUBLICAR = "hasAnyAuthority('PUBLICAR_GENERAL','PUBLICAR_SECTOR')";
+    /** Primera barrera: puede publicar al menos un tipo (rol o facultades, leídas de la base). */
+    private static final String PUEDE_PUBLICAR = "@alcancePublicacionService.puedePublicarAlgo(principal)";
+    /** Para administrar lo publicado: quien publica (lo suyo) o quien modera (todo). */
+    private static final String PUEDE_PUBLICAR_O_MODERAR = PUEDE_PUBLICAR + " or hasAuthority('MODERAR_AVISOS')";
 
     private final AvisoService service;
 
@@ -44,13 +47,13 @@ public class AvisoController {
     }
 
     @GetMapping("/publicados")
-    @PreAuthorize(PUEDE_PUBLICAR)
+    @PreAuthorize(PUEDE_PUBLICAR_O_MODERAR)
     public List<AvisoDto> publicados(@AuthenticationPrincipal UsuarioAutenticado u) {
         return service.publicados(u);
     }
 
     @GetMapping("/por-vencer")
-    @PreAuthorize(PUEDE_PUBLICAR)
+    @PreAuthorize(PUEDE_PUBLICAR_O_MODERAR)
     public List<AvisoDto> porVencer(@AuthenticationPrincipal UsuarioAutenticado u) {
         return service.porVencer(u);
     }
@@ -81,7 +84,7 @@ public class AvisoController {
     }
 
     @PostMapping("/{id}/renovar")
-    @PreAuthorize(PUEDE_PUBLICAR)
+    @PreAuthorize(PUEDE_PUBLICAR_O_MODERAR)
     public AvisoDto renovar(@PathVariable Long id, @RequestBody(required = false) RenovarRequest request,
                             @AuthenticationPrincipal UsuarioAutenticado u) {
         return service.renovar(id, request == null ? null : request.vigenteHasta(), u);
@@ -89,7 +92,7 @@ public class AvisoController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize(PUEDE_PUBLICAR)
+    @PreAuthorize(PUEDE_PUBLICAR_O_MODERAR)
     public void eliminar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado u) {
         service.eliminar(id, u);
     }

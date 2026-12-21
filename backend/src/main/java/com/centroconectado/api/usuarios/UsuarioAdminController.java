@@ -16,8 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.dto.ActualizarUsuarioRequest;
+import com.centroconectado.api.usuarios.dto.AsignarFacultadesRequest;
 import com.centroconectado.api.usuarios.dto.AsignarReferenteRequest;
 import com.centroconectado.api.usuarios.dto.CrearUsuarioRequest;
+import com.centroconectado.api.usuarios.dto.FacultadAuditoriaDto;
 import com.centroconectado.api.usuarios.dto.ResetPasswordRequest;
 import com.centroconectado.api.usuarios.dto.SectorDto;
 import com.centroconectado.api.usuarios.dto.UsuarioAdminDto;
@@ -30,9 +32,11 @@ import jakarta.validation.Valid;
 public class UsuarioAdminController {
 
     private final UsuarioAdminService service;
+    private final FacultadService facultadService;
 
-    public UsuarioAdminController(UsuarioAdminService service) {
+    public UsuarioAdminController(UsuarioAdminService service, FacultadService facultadService) {
         this.service = service;
+        this.facultadService = facultadService;
     }
 
     @GetMapping("/usuarios")
@@ -58,6 +62,19 @@ public class UsuarioAdminController {
     public void resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest request,
                               @AuthenticationPrincipal UsuarioAutenticado actor) {
         service.resetPassword(id, request.passwordTemporal(), actor);
+    }
+
+    /** Deja a la persona con exactamente esas facultades de publicación (las demás se quitan). */
+    @PutMapping("/usuarios/{id}/facultades")
+    public UsuarioAdminDto asignarFacultades(@PathVariable Long id, @Valid @RequestBody AsignarFacultadesRequest request,
+                                             @AuthenticationPrincipal UsuarioAutenticado actor) {
+        return facultadService.asignar(id, request.facultades(), actor);
+    }
+
+    /** Quién asignó o quitó cada facultad de la persona, y cuándo: lo más reciente primero. */
+    @GetMapping("/usuarios/{id}/facultades/auditoria")
+    public List<FacultadAuditoriaDto> auditoriaFacultades(@PathVariable Long id) {
+        return facultadService.auditoria(id);
     }
 
     @PutMapping("/sectores/{id}/referente")

@@ -32,7 +32,10 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/agenda")
 public class AgendaController {
 
-    private static final String PUEDE_PUBLICAR = "hasAnyAuthority('PUBLICAR_GENERAL','PUBLICAR_SECTOR')";
+    /** Primera barrera: puede publicar al menos un tipo (rol o facultades, leídas de la base). */
+    private static final String PUEDE_PUBLICAR = "@alcancePublicacionService.puedePublicarAlgo(principal)";
+    /** Para bajar un evento: quien lo creó o quien modera (Dirección y Calidad). */
+    private static final String PUEDE_PUBLICAR_O_MODERAR = PUEDE_PUBLICAR + " or hasAuthority('MODERAR_AVISOS')";
 
     private final AgendaService service;
 
@@ -83,7 +86,7 @@ public class AgendaController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize(PUEDE_PUBLICAR)
+    @PreAuthorize(PUEDE_PUBLICAR_O_MODERAR)
     public void eliminar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado u) {
         service.eliminar(id, u);
     }
