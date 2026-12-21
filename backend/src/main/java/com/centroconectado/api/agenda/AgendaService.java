@@ -83,7 +83,7 @@ public class AgendaService {
         Evento e = new Evento(req.titulo().trim(), req.descripcion(), req.tipo(), req.lugar(), req.inicio(),
                 req.fin(), req.recordatorioMinutos(), usuarioRepository.getReferenceById(u.id()),
                 LocalDateTime.now(clock));
-        e.reemplazarSectores(alcance.resolver(req.sectorIds(), u));
+        e.reemplazarSectores(alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u));
         return EventoDto.de(eventoRepository.save(e));
     }
 
@@ -92,7 +92,8 @@ public class AgendaService {
         Evento e = buscar(id);
         validarEdicion(e, u);
         validarFechas(req);
-        e.reemplazarSectores(alcance.resolver(req.sectorIds(), u));
+        // Quien edita tiene que poder publicar lo que queda: el tipo nuevo, a esas áreas.
+        e.reemplazarSectores(alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u));
         e.setTitulo(req.titulo().trim());
         e.setDescripcion(req.descripcion());
         e.setTipo(req.tipo());
@@ -184,8 +185,8 @@ public class AgendaService {
     }
 
     private void validarEdicion(Evento e, UsuarioAutenticado u) {
-        if (!u.tiene(Permiso.PUBLICAR_GENERAL) && !e.getAutor().getId().equals(u.id())) {
-            throw new AccesoDenegadoException("Solo quien creó el evento o Dirección pueden modificarlo");
+        if (!u.tiene(Permiso.MODERAR_AVISOS) && !e.getAutor().getId().equals(u.id())) {
+            throw new AccesoDenegadoException("Solo quien creó el evento, Dirección o Calidad pueden modificarlo");
         }
     }
 

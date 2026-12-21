@@ -25,15 +25,17 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginAttemptService loginAttemptService;
+    private final FacultadService facultadService;
     /** Hash ficticio: si el usuario no existe igual se ejecuta BCrypt y el tiempo de respuesta no lo delata. */
     private final String hashFicticio;
 
     public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                       LoginAttemptService loginAttemptService) {
+                       LoginAttemptService loginAttemptService, FacultadService facultadService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.loginAttemptService = loginAttemptService;
+        this.facultadService = facultadService;
         this.hashFicticio = passwordEncoder.encode("centro-conectado-hash-ficticio");
     }
 
@@ -53,7 +55,8 @@ public class AuthService {
         }
         loginAttemptService.registrarExito(usuario);
         JwtService.TokenEmitido token = jwtService.emitir(u);
-        return new LoginResponse(token.token(), token.expiraEn(), UsuarioActualDto.de(u));
+        return new LoginResponse(token.token(), token.expiraEn(),
+                UsuarioActualDto.de(u, facultadService.de(u.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +64,7 @@ public class AuthService {
         Usuario u = usuarioRepository.findById(principal.id())
                 .filter(Usuario::isActivo)
                 .orElseThrow(() -> new NoAutenticadoException("Tu usuario ya no está activo"));
-        return UsuarioActualDto.de(u);
+        return UsuarioActualDto.de(u, facultadService.de(u.getId()));
     }
 
     @Transactional
@@ -76,6 +79,6 @@ public class AuthService {
         }
         u.setPasswordHash(passwordEncoder.encode(request.nueva()));
         u.setDebeCambiarPassword(false);
-        return UsuarioActualDto.de(u);
+        return UsuarioActualDto.de(u, facultadService.de(u.getId()));
     }
 }

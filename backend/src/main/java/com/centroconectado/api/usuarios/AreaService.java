@@ -48,16 +48,18 @@ public class AreaService {
     private final CambioAreaRepository cambioAreaRepository;
     private final NotificacionService notificacionService;
     private final JwtService jwtService;
+    private final FacultadService facultadService;
     private final Clock clock;
 
     public AreaService(UsuarioRepository usuarioRepository, SectorRepository sectorRepository,
                        CambioAreaRepository cambioAreaRepository, NotificacionService notificacionService,
-                       JwtService jwtService, Clock clock) {
+                       JwtService jwtService, FacultadService facultadService, Clock clock) {
         this.usuarioRepository = usuarioRepository;
         this.sectorRepository = sectorRepository;
         this.cambioAreaRepository = cambioAreaRepository;
         this.notificacionService = notificacionService;
         this.jwtService = jwtService;
+        this.facultadService = facultadService;
         this.clock = clock;
     }
 
@@ -153,6 +155,7 @@ public class AreaService {
 
     private LoginResponse respuesta(Usuario u) {
         JwtService.TokenEmitido token = jwtService.emitir(u);
-        return new LoginResponse(token.token(), token.expiraEn(), UsuarioActualDto.de(u));
+        return new LoginResponse(token.token(), token.expiraEn(),
+                UsuarioActualDto.de(u, facultadService.de(u.getId())));
     }
 }

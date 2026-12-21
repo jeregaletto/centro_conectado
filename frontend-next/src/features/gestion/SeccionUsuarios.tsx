@@ -12,13 +12,15 @@ import { texto, textoONull } from "@/features/comun/formularios";
 import { useAccion, useConsulta, useEnvio } from "@/features/comun/hooks";
 import { api } from "@/lib/api";
 import { ROL } from "@/lib/etiquetas";
+import { FACULTADES } from "@/lib/facultades";
 import type { Rol, Sector, UsuarioAdmin } from "@/lib/tipos";
 import { useUsuario } from "@/stores/usuario";
+import { FacultadesUsuario } from "./FacultadesUsuario";
 import { crearUsuarioSchema, resetPasswordSchema } from "./schema";
 
 const CAMPOS = ["usuario", "nombre", "apellido", "email", "telefono", "interno", "puesto", "rol", "sectorId", "passwordInicial"] as const;
 
-/** Alta, contraseña temporal y desactivar. Comunicación no puede crear usuarios de Dirección (lo valida el backend). */
+/** Alta, contraseña temporal, facultades de publicación y desactivar. Comunicación no puede crear usuarios de Dirección (lo valida el backend). */
 export function SeccionUsuarios({ sectores }: { sectores: Sector[] }) {
   const yo = useUsuario();
   const avisar = useAvisos();
@@ -161,6 +163,7 @@ const CAMPOS_RESET = ["passwordTemporal"] as const;
 function FilaUsuario({ u, alCambiar }: { u: UsuarioAdmin; alCambiar: (u: UsuarioAdmin) => void }) {
   const avisar = useAvisos();
   const [reset, setReset] = useState(false);
+  const [facultades, setFacultades] = useState(false);
   const { ocupadoEn, correr } = useAccion();
   const envio = useEnvio(CAMPOS_RESET);
 
@@ -193,14 +196,24 @@ function FilaUsuario({ u, alCambiar }: { u: UsuarioAdmin; alCambiar: (u: Usuario
       <Meta>
         {u.usuario} · {u.puesto} · {u.sector.nombre}
       </Meta>
+      {u.facultades.length > 0 && (
+        <Meta>
+          <span className="sr-only">Facultades: </span>
+          {u.facultades.map((f) => FACULTADES[f].etiqueta).join(" · ")}
+        </Meta>
+      )}
       <Acciones>
         <Boton variante="secundario" tamano="chico" onClick={() => setReset((v) => !v)} aria-expanded={reset}>
           Nueva contraseña
+        </Boton>
+        <Boton variante="secundario" tamano="chico" onClick={() => setFacultades((v) => !v)} aria-expanded={facultades}>
+          Facultades
         </Boton>
         <Boton variante={u.activo ? "peligro" : "secundario"} tamano="chico" ocupado={ocupadoEn === "activo"} onClick={alternarActivo}>
           {u.activo ? "Desactivar" : "Reactivar"}
         </Boton>
       </Acciones>
+      {facultades && <FacultadesUsuario u={u} alGuardar={alCambiar} />}
       {reset && (
         <form
           noValidate

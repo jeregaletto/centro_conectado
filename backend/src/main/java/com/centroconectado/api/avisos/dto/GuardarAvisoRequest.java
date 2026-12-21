@@ -17,6 +17,6 @@ public record GuardarAvisoRequest(
         boolean requiereLectura,
         /** Opcional: si no viene, vence a los 30 días. */
         LocalDateTime vigenteHasta,
-        /** Vacío = todo el Centro (solo Dirección/Comunicación). */
+        /** Vacío = todo el Centro (si puede publicar ese tipo para todo el Centro). */
         List<Long> sectorIds) {
 }

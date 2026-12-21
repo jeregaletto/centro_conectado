@@ -15,6 +15,7 @@ import com.centroconectado.api.avisos.dto.GuardarAvisoRequest;
 import com.centroconectado.api.avisos.dto.LecturasDto;
 import com.centroconectado.api.common.VigenciaPolicy;
 import com.centroconectado.api.common.exception.AccesoDenegadoException;
+import com.centroconectado.api.common.exception.PublicacionNoPermitidaException;
 import com.centroconectado.api.common.exception.RecursoNoEncontradoException;
 import com.centroconectado.api.notificaciones.NotificacionService;
 import com.centroconectado.api.notificaciones.TipoNotificacion;
@@ -22,6 +23,7 @@ import com.centroconectado.api.security.UsuarioAutenticado;
 import com.centroconectado.api.usuarios.AlcancePublicacionService;
 import com.centroconectado.api.usuarios.AudienciaService;
 import com.centroconectado.api.usuarios.Permiso;
+import com.centroconectado.api.usuarios.ReglasPublicacion;
 import com.centroconectado.api.usuarios.Sector;
 import com.centroconectado.api.usuarios.Usuario;
 import com.centroconectado.api.usuarios.UsuarioRepository;
@@ -83,7 +85,7 @@ public class AvisoService {
 
     @Transactional
     public AvisoDto crear(GuardarAvisoRequest req, UsuarioAutenticado u) {
-        Set<Sector> sectores = alcance.resolver(req.sectorIds(), u);
+        Set<Sector> sectores = alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u);
         Usuario autor = usuarioRepository.getReferenceById(u.id());
         Aviso a = new Aviso(req.titulo().trim(), req.cuerpo().trim(), req.tipo(), req.fijado(),
                 req.requiereLectura(), autor, ahora(), vigencia.resolver(req.vigenteHasta()));
@@ -96,8 +98,9 @@ public class AvisoService {
     @Transactional
     public AvisoDto actualizar(Long id, GuardarAvisoRequest req, UsuarioAutenticado u) {
         Aviso a = buscar(id);
-        validarEdicion(a, u);
-        a.reemplazarSectores(alcance.resolver(req.sectorIds(), u));
+        validarModeracion(a, u);
+        // Quien edita tiene que poder publicar lo que queda: el tipo nuevo, a esas áreas.
+        a.reemplazarSectores(alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u));
         a.setTitulo(req.titulo().trim());
         a.setCuerpo(req.cuerpo().trim());
         a.setTipo(req.tipo());
@@ -120,7 +123,11 @@ public class AvisoService {
     @Transactional
     public AvisoDto renovar(Long id, LocalDateTime nuevaVigencia, UsuarioAutenticado u) {
         Aviso a = buscar(id);
-        validarEdicion(a, u);
+        validarModeracion(a, u);
+        if (!u.tiene(Permiso.MODERAR_AVISOS) && !alcance.puedePublicar(a.getTipo().publicacion(), u)) {
+            // Quien perdió la facultad no puede extender lo que publicó con ella; bajarlo, sí.
+            throw new PublicacionNoPermitidaException(ReglasPublicacion.mensajeNoPermitido(a.getTipo().publicacion()));
+        }
         a.setVigenteHasta(vigencia.resolver(nuevaVigencia));
         a.setActivo(true);
         return toDto(a, lecturaRepository.existsByAvisoIdAndUsuarioId(id, u.id()));
@@ -129,15 +136,15 @@ public class AvisoService {
     @Transactional
     public void eliminar(Long id, UsuarioAutenticado u) {
         Aviso a = buscar(id);
-        validarEdicion(a, u);
+        validarModeracion(a, u);
         a.setActivo(false);
     }
 
     @Transactional(readOnly = true)
     public LecturasDto lecturas(Long id, UsuarioAutenticado u) {
         Aviso a = buscar(id);
-        if (!u.tiene(Permiso.PUBLICAR_GENERAL) && !a.getAutor().getId().equals(u.id())) {
-            throw new AccesoDenegadoException("Solo quien publicó el aviso o Dirección pueden ver las lecturas");
+        if (!u.tiene(Permiso.MODERAR_AVISOS) && !a.getAutor().getId().equals(u.id())) {
+            throw new AccesoDenegadoException("Solo quien publicó el aviso, Dirección o Calidad pueden ver las lecturas");
         }
         List<Usuario> destinatarios = audiencia.destinatarios(a.getSectores());
         Set<Long> leyeron = lecturaRepository.findUsuarioIdsByAvisoId(id);
@@ -153,13 +160,13 @@ public class AvisoService {
     }
 
     /**
-     * Lo que la persona puede administrar: con PUBLICAR_GENERAL todos los avisos vigentes (de cualquier sector);
-     * el referente, solo los suyos. No depende del sector de quien consulta, a diferencia de listar().
+     * Lo que la persona puede administrar: con MODERAR_AVISOS todos los avisos vigentes (de cualquier sector);
+     * quien publica sin moderar, solo los suyos. No depende del sector de quien consulta, a diferencia de listar().
      */
     @Transactional(readOnly = true)
     public List<AvisoDto> publicados(UsuarioAutenticado u) {
         LocalDateTime ahora = ahora();
-        List<Aviso> avisos = u.tiene(Permiso.PUBLICAR_GENERAL)
+        List<Aviso> avisos = u.tiene(Permiso.MODERAR_AVISOS)
                 ? avisoRepository.findByActivoTrueAndVigenteHastaGreaterThanEqualOrderByPublicadoEnDesc(ahora)
                 : avisoRepository.findByActivoTrueAndAutorIdAndVigenteHastaGreaterThanEqualOrderByPublicadoEnDesc(u.id(), ahora);
         Set<Long> leidos = avisos.isEmpty()
@@ -168,13 +175,13 @@ public class AvisoService {
         return avisos.stream().map(a -> toDto(a, leidos.contains(a.getId()))).toList();
     }
 
-    /** Para el panel de vigencias: lo mío (o todo, si soy gestor general) que vence pronto. */
+    /** Para el panel de vigencias: lo mío (o todo, si modero los avisos) que vence pronto. */
     @Transactional(readOnly = true)
     public List<AvisoDto> porVencer(UsuarioAutenticado u) {
         LocalDateTime ahora = ahora();
         return avisoRepository.findByActivoTrueAndVigenteHastaBetweenOrderByVigenteHastaAsc(ahora,
                         ahora.plusDays(vigencia.getAvisoVencimientoDias())).stream()
-                .filter(a -> u.tiene(Permiso.PUBLICAR_GENERAL) || a.getAutor().getId().equals(u.id()))
+                .filter(a -> u.tiene(Permiso.MODERAR_AVISOS) || a.getAutor().getId().equals(u.id()))
                 .map(a -> toDto(a, false))
                 .toList();
     }
@@ -212,10 +219,11 @@ public class AvisoService {
         return a;
     }
 
-    private void validarEdicion(Aviso a, UsuarioAutenticado u) {
+    /** Lo propio lo maneja quien lo publicó; lo ajeno, solo quien modera (Dirección y Calidad). */
+    private void validarModeracion(Aviso a, UsuarioAutenticado u) {
         boolean esAutor = a.getAutor().getId().equals(u.id());
-        if (!u.tiene(Permiso.PUBLICAR_GENERAL) && !esAutor) {
-            throw new AccesoDenegadoException("Solo quien publicó el aviso o Dirección pueden modificarlo");
+        if (!u.tiene(Permiso.MODERAR_AVISOS) && !esAutor) {
+            throw new AccesoDenegadoException("Solo quien publicó el aviso, Dirección o Calidad pueden modificarlo");
         }
     }
 

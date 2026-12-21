@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { crearHttp, qs } from "@/lib/api/client";
-import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, mensajeAmigable } from "@/lib/api/errores";
+import { ApiError, MENSAJES, SIN_CONEXION, TIEMPO_AGOTADO, mensajeAmigable, mensajeConMotivo } from "@/lib/api/errores";
 import { crearApi } from "@/lib/api";
 
 function respuesta(status: number, cuerpo?: unknown, tipo = "application/json"): Response {
@@ -131,6 +131,12 @@ describe("crearHttp", () => {
 describe("mensajeAmigable", () => {
   it("403 nunca se muestra como error técnico", () => {
     expect(mensajeAmigable(new ApiError(403, "Access Denied"))).toBe("Tu rol no tiene permiso para esta acción");
+  });
+  it("con motivo: un 403 de regla de negocio muestra lo que dice el backend; sin mensaje, el genérico", () => {
+    const motivo = "No podés publicar «Urgente». Lo habilita la facultad «Publica urgentes», que asigna Gestión.";
+    expect(mensajeConMotivo(new ApiError(403, motivo))).toBe(motivo);
+    expect(mensajeConMotivo(new ApiError(403, ""))).toBe(MENSAJES.sinPermiso);
+    expect(mensajeConMotivo(new ApiError(500, "NullPointerException"))).toBe(MENSAJES.generico);
   });
   it("respeta el mensaje del backend en 400/404/409", () => {
     expect(mensajeAmigable(new ApiError(404, "No existe el pedido 9"))).toBe("No existe el pedido 9");

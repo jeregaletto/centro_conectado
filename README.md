@@ -67,7 +67,7 @@ Centro Conectado ordena esa comunicación con una regla simple: **lo oficial va 
 |---|---|
 | **Áreas** | El centro se organiza en 20 áreas. En el primer ingreso cada persona confirma la suya o elige otra, y la puede cambiar una vez por día. Las de conducción y docencia las asigna Gestión. Elegir un área no cambia el rol ni los permisos, y cada cambio queda registrado. |
 | **Inicio** | Todo lo del día en una pantalla: avisos fijados y de lectura obligatoria con "Marcar como leído", agenda de hoy, novedades, pedidos pendientes del área y avance de tareas. |
-| **Avisos** | Tres tipos: novedad, cambio de horario y urgente (los dos últimos notifican al sector). Se pueden fijar, pedir confirmación de lectura y dirigir a todo el centro o a sectores. Incluye panel de lecturas con porcentaje y lista de pendientes, y renovación o baja. |
+| **Avisos** | Tres tipos: novedad, cambio de horario y urgente (los dos últimos notifican al sector). Se pueden fijar, pedir confirmación de lectura y dirigir a todo el centro o a sectores. Cada tipo lo publica quien tiene la facultad o el rol que lo habilita ([quién publica qué](#quién-publica-qué)). Incluye panel de lecturas con porcentaje y lista de pendientes, y renovación o baja. |
 | **Agenda** | Vista semanal de eventos, capacitaciones y reuniones, con recordatorio automático configurable. "Agregar a mi calendario" exporta un `.ics` para que el celular ponga la alarma. |
 | **Mi puesto** | Checklist diario y semanal por sector y puesto, con ícono por tarea. Muestra el avance del día, el contacto del referente con botón de llamada y los protocolos del sector. El referente ve en tiempo real el avance de cada persona. |
 | **Pedidos entre áreas** | Pedidos e interconsultas con código (`PED-000123`), prioridad y plazo. Siguen el circuito pendiente, en curso y resuelto o rechazado (con motivo obligatorio), y quien pidió puede cancelarlo. Bandejas de recibidos y enviados, y tablero general para Dirección con los vencidos. |
@@ -75,19 +75,50 @@ Centro Conectado ordena esa comunicación con una regla simple: **lo oficial va 
 | **Quién es quién** | Directorio con búsqueda, teléfono, interno, WhatsApp y mail. Incluye "¿A quién acudo?" por tema y sectores con su referente. |
 | **Biblioteca** | Protocolos, manual de inducción, reglamentos, documentación institucional y kit de bienvenida, con categoría, versión, vigencia y marca de "por vencer". |
 | **Notificaciones** | Bandeja in-app con contador en la campanita. Avisa de urgentes, cambios de horario, pedidos nuevos o actualizados, respuestas del buzón, recordatorios de agenda y contenido por vencer, y los lunes a las 8:00 envía un resumen semanal. |
-| **Gestión** | Según permisos: responder el buzón, armar el checklist de cada sector, ver el tablero de pedidos y administrar usuarios (alta, contraseña temporal, baja). |
+| **Gestión** | Según permisos: responder el buzón, armar el checklist de cada sector, ver el tablero de pedidos y administrar usuarios (alta, contraseña temporal, baja y facultades de publicación). |
 
 ## Una app, seis experiencias: roles y vistas
 
 | Rol | Vista | Además de lo básico, puede… |
 |---|---|---|
-| **Dirección** | Completa | Todo: publicar para cualquier sector, ver lecturas, gestionar el buzón, la biblioteca, los usuarios y el tablero de pedidos. |
-| **Calidad y comunicación** | Completa | Lo mismo que Dirección, salvo crear usuarios de Dirección. |
-| **Referente de sector** | Completa | Publicar avisos y eventos **solo para su sector**, armar el checklist de su sector, seguir el avance y ver quién leyó lo que publicó. |
-| **Profesional** / **Administrativo** | Completa | Lo básico. |
+| **Dirección** (también Subgerencia) | Completa | Todo: publicar cualquier tipo para cualquier área o todo el Centro, moderar lo publicado, ver lecturas, gestionar el buzón, la biblioteca, los usuarios y el tablero de pedidos. |
+| **Calidad y comunicación** | Completa | Moderar lo publicado (renovar y quitar avisos y eventos de otros), ver lecturas, el buzón, la biblioteca, los usuarios y el tablero de pedidos. Publica según sus [facultades](#quién-publica-qué). No crea usuarios de Dirección. |
+| **Referente de sector** | Completa | Publicar novedades, urgentes, eventos y reuniones **solo para su sector**, armar el checklist de su sector, seguir el avance y ver quién leyó lo que publicó. |
+| **Profesional** / **Administrativo** | Completa | Lo básico, más lo que habiliten sus [facultades](#quién-publica-qué). |
 | **Maestranza** | **Simple** | Lo básico, con íconos grandes, texto breve y 4 botones: Inicio, Mi puesto, Pedidos y Buzón. |
 
 **Lo básico, para todos:** leer y confirmar avisos, ver la agenda, tildar sus tareas, hacer y seguir pedidos, escribir al buzón (con opción anónima) y consultar el directorio y la biblioteca.
+
+### Quién publica qué
+
+El rol marca la jerarquía y el alcance. Además, Gestión → Usuarios asigna **facultades de publicación a personas concretas**, no a roles:
+
+| Facultad | Habilita, para todo el Centro o las áreas que elija |
+|---|---|
+| Publica cambios de horario | Avisos de cambio de horario |
+| Publica novedades y protocolos | Novedades, y eventos y reuniones de la Agenda |
+| Publica capacitaciones | Capacitaciones de la Agenda |
+| Publica urgentes | Avisos urgentes, que notifican al momento |
+
+La regla, en el backend (`ReglasPublicacion` y `AlcancePublicacionService`):
+
+- **Dirección** (y Subgerencia, que lleva el rol Dirección): todo, a todo el Centro.
+- **Con la facultad** de ese tipo: ese tipo, a todo el Centro o a las áreas que elija.
+- **Referente sin facultad:** novedades, urgentes, eventos y reuniones, solo para su área. Nunca cambios de horario ni capacitaciones.
+- **Calidad, profesional, administrativo y maestranza sin facultad:** no publican.
+- **Moderar** (renovar y quitar avisos de otros, y quitar sus eventos) es un permiso aparte, `MODERAR_AVISOS`, que tienen Dirección y Calidad. Quien publica maneja lo suyo; si pierde la facultad, puede quitar lo que publicó pero no renovarlo.
+
+Las facultades **no viajan en el JWT**: el backend las lee de la base en cada pedido, así un cambio rige enseguida, sin volver a entrar. Sin permiso, la API responde 403 con un mensaje que dice qué facultad falta. `@PreAuthorize` sigue siendo la primera barrera (puede publicar algún tipo), y el servicio valida tipo y destino. Cada asignación y cada baja quedan en una auditoría con quién y cuándo (`facultades_auditoria`, migración V6). En la app, Publicar muestra solo los tipos y destinos permitidos, y no aparece para quien no publica ni modera.
+
+**Decisiones a confirmar con el Centro** (la demo usa estos valores):
+
+- Los cambios de horario los publica solo quien tiene la facultad, no los referentes.
+- Los urgentes los publican Dirección, Subgerencia, quien tenga la facultad y el referente para su propia área.
+- Los cambios de horario no se duplican en la Agenda por ahora.
+- Subgerencia publica como Dirección: lleva ese rol, sin un rol nuevo.
+- Calidad publica por facultades, como cualquier persona, y conserva la moderación.
+- En la Agenda, las capacitaciones van con su facultad, y los eventos y reuniones con la de novedades. El referente publica eventos y reuniones para su área.
+- Con una facultad se publica ese tipo a cualquier destino: todo el Centro o las áreas que se elijan.
 
 La interfaz se adapta al rol, pero **los permisos los controla el servidor en cada operación**. Un botón oculto no es un control de acceso, y las pruebas lo verifican intentando las operaciones prohibidas directamente contra la API.
 
@@ -171,7 +202,7 @@ flowchart LR
 | Robo de sesión por XSS | El JWT vive en una cookie `HttpOnly` y `SameSite=Lax` (con `Secure` en producción), así que el JavaScript del navegador nunca lo ve. No se usa `dangerouslySetInnerHTML`: todo dato del servidor se muestra como texto. |
 | CSRF | Además de `SameSite=Lax`, el proxy rechaza toda operación que no sea GET si viene de otro origen. |
 | Sesión que sigue viva después de salir | **Logout real**: el id del token (`jti`) queda revocado en el servidor hasta su vencimiento. |
-| Acceso por rol | `@PreAuthorize` en cada endpoint y reglas de alcance en los servicios: un referente solo publica y gestiona su sector. Ocultar un botón no es control de acceso. |
+| Acceso por rol | `@PreAuthorize` en cada endpoint y reglas de alcance en los servicios: un referente solo publica y gestiona su sector, y cada tipo de aviso o evento pide su facultad (leída de la base, no del token). Ocultar un botón no es control de acceso. |
 | Fuerza bruta en el login | Después de 5 intentos fallidos, el usuario queda bloqueado 10 minutos. |
 | Redirecciones abiertas | El parámetro `volver` solo acepta rutas propias, validadas incluso decodificadas. |
 | Manipulación de rutas al backend | El proxy solo reenvía segmentos con caracteres seguros (nada de `..` ni `%2F`). |
@@ -180,15 +211,15 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**633 pruebas automáticas.** **621 corren en CI** en cada push a `main` y en cada pull request: backend, integración, Vitest y el agente. Las **12 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**666 pruebas automáticas, más una matriz parametrizada de 730 casos de permisos.** **652 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **14 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
-| Backend | JUnit 5 + MockMvc | 142 (en Windows se saltea 1) | Sí | Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
+| Backend | JUnit 5 + MockMvc | 154 tests (en Windows se saltea 1) + una matriz parametrizada de 730 casos | Sí | Quién publica qué: la matriz de `AlcancePublicacionServiceTest` (720 combinaciones de rol × facultad × tipo × destino, 6 casos de moderación por rol y 4 casos con nombre), y de punta a punta el 403 sin permiso, el 201 con facultad, asignar y quitar facultades solo desde Gestión y su auditoría. Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 143 | Sí | Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
+| Lógica del frontend | Vitest | 162 | Sí | Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
-| Navegador real | Playwright (Chromium) | 12 | No, a mano | Ver el detalle abajo. |
+| Navegador real | Playwright (Chromium) | 14 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
@@ -197,6 +228,7 @@ Los escenarios de Playwright:
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
 - **Referente de Neurorehabilitación** elige Traumatología en Gestión → Tareas: el backend le niega las tareas hasta que ingresa el código de acceso, con un código incorrecto ve el error, y con `123CENTRO` ve el área en solo lectura.
 - **Terapista** (profesional) elige "Ver otra área" en Mi puesto: el área queda bloqueada y se abre el cuadro del código con el foco en el campo. Esc lo cierra y "Ingresar código" lo reabre. Con un código incorrecto y Enter ve el error; con `123CENTRO` ve las tareas y el avance en solo lectura, con el vencimiento, y vuelve a su área.
+- **Administración** publica un cambio de horario para todo el Centro con su facultad (solo ve ese tipo) y otra área lo recibe. Un **referente** no tiene ese tipo en el selector, y si lo manda directo a la API recibe 403 con el mensaje de la facultad que falta.
 - **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
@@ -217,17 +249,20 @@ npm install
 MODO_DEMO=true npm run dev               # http://localhost:3000 · en PowerShell: $env:MODO_DEMO="true"; npm run dev
 ```
 
-Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios de prueba**: una tarjeta por persona, con nombre, rol, puesto y área, y una marca de "Modo demo". Al elegir una tarjeta se completan el usuario y la contraseña de demostración y se entra con un clic. Sin `MODO_DEMO=true` (sin definir o con cualquier otro valor, también en desarrollo) el selector no aparece y la contraseña de demo no llega al navegador: solo la conoce el servidor de Next, que la pasa a la página de login cuando el modo demo está prendido. `INICIAR-DEMO.cmd` lo prende si no está definido. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
+Con `MODO_DEMO=true`, la pantalla de ingreso muestra el **selector de usuarios de prueba**: una tarjeta por persona, con nombre, rol, puesto, área y sus facultades de publicación, y una marca de "Modo demo". Al elegir una tarjeta se completan el usuario y la contraseña de demostración y se entra con un clic. Sin `MODO_DEMO=true` (sin definir o con cualquier otro valor, también en desarrollo) el selector no aparece y la contraseña de demo no llega al navegador: solo la conoce el servidor de Next, que la pasa a la página de login cuando el modo demo está prendido. `INICIAR-DEMO.cmd` lo prende si no está definido. Todos los usuarios de demostración usan la contraseña `Centro2026!`:
 
-| Usuario | Rol | Área |
-|---|---|---|
-| `direccion` | Dirección | Dirección General |
-| `comunicacion` | Calidad y comunicación | Gestión de calidad y comunicación |
-| `referente.neuro` / `terapista` | Referente / Profesional | Neurorehabilitación · Adultos |
-| `referente.trauma` / `kinesio` | Referente / Profesional | Traumatología |
-| `administracion` | Administrativo | Administración y recepción |
-| `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Mantenimiento y maestranza |
-| `ingresante` | Profesional (primer ingreso: confirma su área) | Neurorehabilitación · Pediátrica |
+| Usuario | Rol | Área | Facultad de publicación |
+|---|---|---|---|
+| `direccion` | Dirección | Dirección General | (publica todo por rol) |
+| `comunicacion` | Calidad y comunicación | Gestión de calidad y comunicación | Publica novedades y protocolos |
+| `referente.neuro` / `terapista` | Referente / Profesional | Neurorehabilitación · Adultos | |
+| `referente.trauma` / `kinesio` | Referente / Profesional | Traumatología | |
+| `administracion` | Administrativo | Administración y recepción | Publica cambios de horario |
+| `docencia` | Profesional | DICAD | Publica capacitaciones |
+| `referente.mae` / `maestranza` | Referente / Maestranza (vista simple) | Mantenimiento y maestranza | |
+| `ingresante` | Profesional (primer ingreso: confirma su área) | Neurorehabilitación · Pediátrica | |
+
+Las facultades las carga el `DataSeeder` (solo con `app.seed=true`), asignadas por Dirección, y quedan en la auditoría.
 
 ### Código de acceso a otras áreas (solo demo)
 
@@ -589,7 +624,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Biblioteca | `GET/POST /biblioteca` · `PUT /biblioteca/{id}` · `POST /biblioteca/{id}/renovar` · `GET /biblioteca/documentos/{id}/pdf` |
 | Asistente | `POST /biblioteca/asistente` · `GET /biblioteca/asistente/estado` · `POST /biblioteca/asistente/fragmentos` (solo para el agente: comparte el límite de preguntas y el proxy de Next responde 404) |
 | Notificaciones | `GET /notificaciones` · `GET /notificaciones/contador` · `POST /notificaciones/{id}/leida` · `POST /notificaciones/leer-todas` |
-| Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/sectores/{id}/referente` |
+| Administración | `GET/POST /admin/usuarios` · `PUT /admin/usuarios/{id}` · `POST /admin/usuarios/{id}/reset-password` · `PUT /admin/usuarios/{id}/facultades` · `GET /admin/usuarios/{id}/facultades/auditoria` · `PUT /admin/sectores/{id}/referente` |
 
 Los errores siempre responden `{ status, mensaje, campos }`, y `campos` trae el mensaje de cada dato inválido. El 429 del asistente (preguntas y fragmentos) y el del código de acceso por área traen además `Retry-After`, con los segundos que faltan para poder volver a probar.
 

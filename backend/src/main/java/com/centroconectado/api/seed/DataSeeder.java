@@ -50,11 +50,17 @@ import com.centroconectado.api.puesto.TareaPuesto;
 import com.centroconectado.api.puesto.TareaPuestoRepository;
 import com.centroconectado.api.usuarios.AQuienAcudir;
 import com.centroconectado.api.usuarios.AQuienAcudirRepository;
+import com.centroconectado.api.usuarios.AccionFacultad;
+import com.centroconectado.api.usuarios.FacultadAuditoria;
+import com.centroconectado.api.usuarios.FacultadAuditoriaRepository;
+import com.centroconectado.api.usuarios.FacultadPublicacion;
 import com.centroconectado.api.usuarios.Rol;
 import com.centroconectado.api.usuarios.Sector;
 import com.centroconectado.api.usuarios.SectorRepository;
 import com.centroconectado.api.usuarios.TipoArea;
 import com.centroconectado.api.usuarios.Usuario;
+import com.centroconectado.api.usuarios.UsuarioFacultad;
+import com.centroconectado.api.usuarios.UsuarioFacultadRepository;
 import com.centroconectado.api.usuarios.UsuarioRepository;
 
 /**
@@ -83,6 +89,8 @@ public class DataSeeder implements ApplicationRunner {
     private final MensajeBuzonRepository buzonRepository;
     private final DocumentoRepository documentoRepository;
     private final AQuienAcudirRepository aQuienAcudirRepository;
+    private final UsuarioFacultadRepository facultadRepository;
+    private final FacultadAuditoriaRepository facultadAuditoriaRepository;
     private final PasswordEncoder passwordEncoder;
     private final DemoProperties demo;
     private final Clock clock;
@@ -92,6 +100,8 @@ public class DataSeeder implements ApplicationRunner {
                       TareaPuestoRepository tareaRepository, PedidoRepository pedidoRepository,
                       PedidoMovimientoRepository movimientoRepository, MensajeBuzonRepository buzonRepository,
                       DocumentoRepository documentoRepository, AQuienAcudirRepository aQuienAcudirRepository,
+                      UsuarioFacultadRepository facultadRepository,
+                      FacultadAuditoriaRepository facultadAuditoriaRepository,
                       PasswordEncoder passwordEncoder, DemoProperties demo, Clock clock) {
         this.sectorRepository = sectorRepository;
         this.usuarioRepository = usuarioRepository;
@@ -103,6 +113,8 @@ public class DataSeeder implements ApplicationRunner {
         this.buzonRepository = buzonRepository;
         this.documentoRepository = documentoRepository;
         this.aQuienAcudirRepository = aQuienAcudirRepository;
+        this.facultadRepository = facultadRepository;
+        this.facultadAuditoriaRepository = facultadAuditoriaRepository;
         this.passwordEncoder = passwordEncoder;
         this.demo = demo;
         this.clock = clock;
@@ -171,6 +183,8 @@ public class DataSeeder implements ApplicationRunner {
         // Alta nueva: en su primer ingreso confirma su área o elige otra.
         Usuario ingresante = usuario("ingresante", hash, "Julia", "Ferrero", "Fonoaudióloga", Rol.PROFESIONAL, s.get("NEURO_PEDIATRICA"), null, ahora);
         ingresante.setAreaConfirmada(false);
+        // DICAD (docencia): conducción, la asigna Gestión. Publica capacitaciones por facultad, no por rol.
+        Usuario docencia = usuario("docencia", hash, "Lucía", "Herrera", "Coordinadora de docencia", Rol.PROFESIONAL, s.get("DICAD"), "601", ahora);
         refMae.setTelefono("11 5555-0501");
         refNeuro.setTelefono("11 5555-0201");
 
@@ -180,6 +194,11 @@ public class DataSeeder implements ApplicationRunner {
         trauma.setReferente(refTrauma);
         adm.setReferente(admin);
         mae.setReferente(refMae);
+
+        // --- Facultades de publicación (las asigna Gestión; acá, Dirección): quién publica qué ---
+        facultad(admin, FacultadPublicacion.PUBLICA_CAMBIOS_HORARIO, direccion, ahora);
+        facultad(comunicacion, FacultadPublicacion.PUBLICA_NOVEDADES_Y_PROTOCOLOS, direccion, ahora);
+        facultad(docencia, FacultadPublicacion.PUBLICA_CAPACITACIONES, direccion, ahora);
 
         // --- Avisos ---
         Aviso bienvenida = new Aviso("Nueva forma de comunicarnos",
@@ -316,7 +335,7 @@ public class DataSeeder implements ApplicationRunner {
 
         completarCodigosDeAcceso();
         log.info("Seed de demo cargado. Usuarios: direccion, comunicacion, referente.neuro, terapista, kinesio, "
-                + "referente.trauma, administracion, referente.mae, maestranza, ingresante · contraseña: {}", PASSWORD_DEMO);
+                + "referente.trauma, administracion, referente.mae, maestranza, ingresante, docencia · contraseña: {}", PASSWORD_DEMO);
     }
 
     /**
@@ -378,6 +397,11 @@ public class DataSeeder implements ApplicationRunner {
         u.setDebeCambiarPassword(false);
         u.setAreaConfirmada(true);
         return usuarioRepository.save(u);
+    }
+
+    private void facultad(Usuario u, FacultadPublicacion f, Usuario asignadaPor, LocalDateTime ahora) {
+        facultadRepository.save(new UsuarioFacultad(u.getId(), f, asignadaPor, ahora));
+        facultadAuditoriaRepository.save(new FacultadAuditoria(u, f, AccionFacultad.ASIGNADA, asignadaPor, ahora));
     }
 
     private Pedido pedido(TipoPedido tipo, String asunto, String detalle, Prioridad prioridad, Sector origen,

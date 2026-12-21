@@ -61,10 +61,21 @@ export function tieneAlguno(u: ConPermisos, permisos: readonly Permiso[]): boole
   return permisos.some((p) => tiene(u, p));
 }
 
-export const PERMISOS_PUBLICAR = ["PUBLICAR_GENERAL", "PUBLICAR_SECTOR"] as const satisfies readonly Permiso[];
+type ConPublicacion = Pick<UsuarioActual, "permisos" | "publicacion"> | null | undefined;
 
-export function puedePublicar(u: ConPermisos): boolean {
-  return tieneAlguno(u, PERMISOS_PUBLICAR);
+/** Si puede publicar al menos un tipo (rol + facultades, calculado por el backend en GET /auth/me). */
+export function puedePublicar(u: Pick<UsuarioActual, "publicacion"> | null | undefined): boolean {
+  return !!u && Array.isArray(u.publicacion) && u.publicacion.length > 0;
+}
+
+/** Renovar y quitar avisos de otros (Dirección y Calidad). */
+export function puedeModerar(u: ConPermisos): boolean {
+  return tiene(u, "MODERAR_AVISOS");
+}
+
+/** Publicar aparece para quien publica algo o modera lo publicado (en ese caso, solo con la pestaña Publicados). */
+export function accedeAPublicar(u: ConPublicacion): boolean {
+  return puedePublicar(u) || puedeModerar(u);
 }
 
 export type SeccionGestion = "buzon" | "tareas" | "pedidos" | "usuarios";
@@ -100,9 +111,9 @@ export function menuPara(u: ConVista): ClavePantalla[] {
 }
 
 /** Lo que va dentro de "Más" según permisos. */
-export function menuMas(u: ConPermisos): ClavePantalla[] {
+export function menuMas(u: ConPublicacion): ClavePantalla[] {
   const items: ClavePantalla[] = ["miPuesto", "quien", "biblioteca"];
-  if (puedePublicar(u)) items.unshift("publicar");
+  if (accedeAPublicar(u)) items.unshift("publicar");
   if (puedeGestionar(u)) items.unshift("gestion");
   return items;
 }
