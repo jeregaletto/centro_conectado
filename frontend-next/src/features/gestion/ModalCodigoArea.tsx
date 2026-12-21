@@ -8,21 +8,49 @@ import type { AreaDesbloqueada } from "@/lib/tipos";
 import { desbloquearArea, mensajeCodigo } from "./accesoArea";
 import { accesoAreaSchema } from "./schema";
 
-interface Props {
+interface PropsComunes {
   area: { id: number; nombre: string };
-  alDesbloquear: (desbloqueo: AreaDesbloqueada) => void;
   /** Cancelar, Esc o el gesto de volver. */
   alCerrar: () => void;
+  /** Textos del cuadro. Por defecto, los de "Ver otra área". */
+  titulo?: string;
+  explicacion?: string;
+  textoEnviar?: string;
+  /** Solo en modo demo (MODO_DEMO=true): el código, para que quien prueba no quede trabado. */
+  pista?: string | null;
 }
 
+type Props = PropsComunes &
+  (
+    | {
+        /** "Ver otra área": el cuadro pide el desbloqueo de solo lectura y avisa con el resultado. */
+        alDesbloquear: (desbloqueo: AreaDesbloqueada) => void;
+        alEnviarCodigo?: never;
+      }
+    | {
+        /**
+         * Otro uso del mismo código (por ejemplo, cambiar de área): el cuadro solo lo valida en forma y se lo pasa.
+         * Si la promesa falla, muestra el error (403, 429 con la hora de reintento, etc.) y deja reintentar.
+         */
+        alEnviarCodigo: (codigo: string) => Promise<void>;
+        alDesbloquear?: never;
+      }
+  );
+
 /**
- * Pide el código de acceso para ver un área ajena en solo lectura. Diálogo nativo (showModal): el navegador se
- * encarga de Esc y de dejar inerte la página; el foco va al campo del código y Enter envía. Los errores se anuncian
- * con una región aria-live. El código lo valida el backend; acá no hay ningún código.
+ * Pide el código de acceso de un área. Diálogo nativo (showModal): el navegador se encarga de Esc y de dejar inerte
+ * la página; el foco va al campo del código y Enter envía. Los errores se anuncian con una región aria-live. El
+ * código lo valida el backend; acá no hay ningún código.
  */
-export function ModalCodigoArea({ area, alDesbloquear, alCerrar }: Props) {
+export function ModalCodigoArea(props: Props) {
+  const { area, alCerrar, pista } = props;
+  const titulo = props.titulo ?? `Ver ${area.nombre}`;
+  const explicacion =
+    props.explicacion ??
+    "Esa área no es la tuya. Para ver sus tareas y su avance, en solo lectura, ingresá el código de acceso.";
+  const textoEnviar = props.textoEnviar ?? "Ver el área";
   const dialogo = useRef<HTMLDialogElement>(null);
-  const titulo = useId();
+  const idTitulo = useId();
   const entrada = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -48,7 +76,8 @@ export function ModalCodigoArea({ area, alDesbloquear, alCerrar }: Props) {
     setError(null);
     setOcupado(true);
     try {
-      alDesbloquear(await desbloquearArea(datos.data.sectorId, datos.data.codigo));
+      if (props.alEnviarCodigo) await props.alEnviarCodigo(datos.data.codigo);
+      else props.alDesbloquear(await desbloquearArea(datos.data.sectorId, datos.data.codigo));
     } catch (err) {
       setError(mensajeCodigo(err));
     } finally {
@@ -59,16 +88,19 @@ export function ModalCodigoArea({ area, alDesbloquear, alCerrar }: Props) {
   return (
     <dialog
       ref={dialogo}
-      aria-labelledby={titulo}
+      aria-labelledby={idTitulo}
       onClose={alCerrar}
       className="m-auto w-[calc(100%-2rem)] max-w-[420px] rounded-[16px] border-2 border-pared-2 bg-papel p-5 text-tinta"
     >
-      <h1 id={titulo} className="mb-1.5 text-[22px] leading-tight font-bold">
-        Ver {area.nombre}
+      <h1 id={idTitulo} className="mb-1.5 text-[22px] leading-tight font-bold">
+        {titulo}
       </h1>
-      <p className="mb-4 text-tinta-suave">
-        Esa área no es la tuya. Para ver sus tareas y su avance, en solo lectura, ingresá el código de acceso.
-      </p>
+      <p className="mb-4 text-tinta-suave">{explicacion}</p>
+      {pista && (
+        <p className="mb-4 rounded-[10px] bg-alerta-fondo px-3 py-2 text-alerta">
+          <strong>Es una demo:</strong> el código es <strong>{pista}</strong>.
+        </p>
+      )}
       <form noValidate onSubmit={(e) => void enviar(e)}>
         <Campo nombre="codigo" etiqueta="Código de acceso" error={error ?? undefined}>
           {(p) => (
@@ -97,7 +129,7 @@ export function ModalCodigoArea({ area, alDesbloquear, alCerrar }: Props) {
             Cancelar
           </Boton>
           <Boton type="submit" ocupado={ocupado}>
-            {ocupado ? "Comprobando" : "Ver el área"}
+            {ocupado ? "Comprobando" : textoEnviar}
           </Boton>
         </div>
       </form>

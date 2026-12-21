@@ -7,7 +7,8 @@ import { Boton, EnlaceBoton } from "@/components/ui/Boton";
 import { Opcion } from "@/components/ui/Campo";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Mensaje } from "@/components/ui/Mensaje";
-import { esApiError, mensajeAmigable } from "@/lib/api/errores";
+import { ModalCodigoArea } from "@/features/gestion/ModalCodigoArea";
+import { mensajeConMotivo } from "@/lib/api/errores";
 import type { Sector, UsuarioActual } from "@/lib/tipos";
 import { agruparAreas } from "./agrupar";
 import { elegirAreaSchema } from "./schema";
@@ -16,22 +17,40 @@ import { elegirArea } from "./sesion";
 interface Props {
   usuario: UsuarioActual;
   sectores: Sector[];
+  /** Solo en modo demo (MODO_DEMO=true): el código de acceso, como pista. */
+  pistaCodigo: string | null;
 }
 
 /**
  * «Elegí tu área»: en el primer ingreso la persona confirma el área que le cargaron o elige otra; después la
  * puede cambiar desde Mi puesto. De su área dependen sus tareas, la agenda de su sector y los pedidos que
- * recibe. Las reglas (qué áreas se eligen, un cambio cada 24 h) las controla el backend: acá solo se muestran.
+ * recibe. Las reglas (qué áreas se eligen, un cambio cada 24 h, el código de acceso del área nueva) las controla el
+ * backend: acá solo se muestran. Cambiar de área pide el código en el mismo cuadro que "Ver otra área"; no lo piden
+ * la primera elección ni confirmar la misma área.
+ *
+ * La página la monta con key = área actual: después de un cambio, la pantalla arranca de cero (Next conserva el
+ * estado de las pantallas visitadas, y sin eso volvía con el botón todavía en "cargando").
  */
-export function PantallaElegirArea({ usuario, sectores }: Props) {
+export function PantallaElegirArea({ usuario, sectores, pistaCodigo }: Props) {
   const router = useRouter();
   const primeraVez = !usuario.areaConfirmada;
   const [elegida, setElegida] = useState<number>(usuario.sector.id);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [pidiendoCodigo, setPidiendoCodigo] = useState(false);
   const bloques = agruparAreas(sectores, usuario.sector.id);
   const asignadaPorGestion = usuario.rol === "DIRECCION" || usuario.rol === "COMUNICACION";
   const sinCambios = !primeraVez && elegida === usuario.sector.id;
+  // Cambiar de área (no la primera elección, no la misma) pide el código del área nueva. Lo exige el backend.
+  const requiereCodigo = !primeraVez && elegida !== usuario.sector.id;
+  const areaElegida = sectores.find((s) => s.id === elegida);
+
+  async function guardar(sectorId: number, codigo?: string) {
+    await elegirArea(sectorId, codigo);
+    setPidiendoCodigo(false);
+    router.replace(primeraVez ? "/inicio" : "/mi-puesto");
+    router.refresh();
+  }
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -42,14 +61,18 @@ export function PantallaElegirArea({ usuario, sectores }: Props) {
       setError(datos.error.issues[0]?.message ?? "Elegí tu área");
       return;
     }
+    if (requiereCodigo) {
+      setPidiendoCodigo(true);
+      return;
+    }
     setOcupado(true);
     try {
-      await elegirArea(datos.data.sectorId);
-      router.replace(primeraVez ? "/inicio" : "/mi-puesto");
-      router.refresh();
+      await guardar(datos.data.sectorId);
     } catch (err) {
-      // Los 403 de esta pantalla traen un motivo útil ("… la asigna Gestión"): se muestra tal cual.
-      setError(esApiError(err) && err.status === 403 && err.mensaje ? err.mensaje : mensajeAmigable(err));
+      // Los 403 de esta pantalla traen un motivo útil ("… la asigna Gestión"): se muestra tal cual. El 422 dice
+      // cuándo se puede volver a cambiar.
+      setError(mensajeConMotivo(err));
+    } finally {
       setOcupado(false);
     }
   }
@@ -65,7 +88,9 @@ export function PantallaElegirArea({ usuario, sectores }: Props) {
       <Contenido>
         <p className="mb-4 text-[17px]">
           De tu área dependen tus tareas en Mi puesto, la agenda de tu sector y los pedidos que recibís.
-          {primeraVez ? " Confirmá la que te cargaron o elegí otra." : " Podés cambiarla una vez por día."}
+          {primeraVez
+            ? " Confirmá la que te cargaron o elegí otra."
+            : " Podés cambiarla una vez por día, con el código de acceso del área nueva."}
         </p>
         {asignadaPorGestion && (
           <Mensaje tipo="info" className="mb-4">
@@ -112,6 +137,17 @@ export function PantallaElegirArea({ usuario, sectores }: Props) {
             )}
           </div>
         </form>
+        {pidiendoCodigo && areaElegida && (
+          <ModalCodigoArea
+            area={areaElegida}
+            titulo={`Cambiarte a ${areaElegida.nombre}`}
+            explicacion="Para cambiar tu área ingresá el código de acceso del área nueva. Pedíselo a tu referente."
+            textoEnviar="Cambiar de área"
+            pista={pistaCodigo}
+            alCerrar={() => setPidiendoCodigo(false)}
+            alEnviarCodigo={(codigo) => guardar(areaElegida.id, codigo)}
+          />
+        )}
       </Contenido>
     </>
   );

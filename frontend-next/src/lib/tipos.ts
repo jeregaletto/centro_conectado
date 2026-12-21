@@ -87,6 +87,8 @@ export interface UsuarioActual {
 /** ElegirAreaRequest (PUT /api/auth/area, vía /api/session/area) */
 export interface ElegirAreaRequest {
   sectorId: number;
+  /** Código de acceso del área nueva: lo exige el backend para cambiar de área (no para la primera elección). */
+  codigo?: string;
 }
 
 /** LoginResponse */
