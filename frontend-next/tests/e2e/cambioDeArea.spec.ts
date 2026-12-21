@@ -5,15 +5,15 @@ import { capturar, ingresar, PASSWORD } from "./ayudas";
 /**
  * Cambiar la propia área pide el código de acceso del área nueva (el mismo de «Ver otra área») y solo se puede
  * una vez cada 24 h. Para que el escenario se pueda repetir sin tocar a los usuarios de demo, Dirección crea una
- * persona nueva de maestranza (vista simple) y al final la desactiva.
+ * persona administrativa nueva y al final la desactiva. Maestranza (vista simple) no ve el enlace: ver maestranza.spec.
  */
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 const CODIGO_DEMO = "123CENTRO";
 const CLAVE_INICIAL = "Inicial2026!";
-const MANTENIMIENTO = "Mantenimiento y maestranza";
-const TECNICO = "Personal técnico";
 const ADMINISTRACION = "Administración y recepción";
+const TECNICO = "Personal técnico";
+const MANTENIMIENTO = "Mantenimiento y maestranza";
 
 type Sector = { id: number; nombre: string };
 
@@ -23,8 +23,8 @@ async function sesionDeDireccion(browser: Browser): Promise<Page> {
   return pagina;
 }
 
-test.describe("cambiar de área (vista simple, 390×844)", () => {
-  test("la primera confirmación no pide código; el cambio sí, y el botón nunca queda cargando", async ({ page, browser }) => {
+test.describe("cambiar de área (celular, 390×844)", () => {
+  test("la primera confirmación no pide código; el cambio por URL sí, y el botón nunca queda cargando", async ({ page, browser }) => {
     const direccion = await sesionDeDireccion(browser);
     const sectores = (await (await direccion.request.get("/api/proxy/sectores")).json()) as Sector[];
     const id = (nombre: string) => sectores.find((s) => s.nombre === nombre)!.id;
@@ -34,9 +34,9 @@ test.describe("cambiar de área (vista simple, 390×844)", () => {
         usuario,
         nombre: "Prueba",
         apellido: "Cambio de área",
-        puesto: "Auxiliar de limpieza",
-        rol: "MAESTRANZA",
-        sectorId: id(MANTENIMIENTO),
+        puesto: "Recepcionista",
+        rol: "ADMINISTRATIVO",
+        sectorId: id(ADMINISTRACION),
         passwordInicial: CLAVE_INICIAL,
       },
     });
@@ -66,13 +66,16 @@ test.describe("cambiar de área (vista simple, 390×844)", () => {
         "Para cambiar de área ingresá el código de acceso del área nueva.",
       );
 
-      // Mi puesto → Cambiar de área (navegación del cliente, como una persona).
+      // Mi puesto no ofrece Cambiar de área: dice que se lo pida a su referente.
       const barra = page.getByRole("navigation", { name: "Navegación principal" });
       await barra.getByRole("link", { name: "Mi puesto" }).click();
       await page.waitForURL("**/mi-puesto");
-      await expect(page.getByText(`Tu área: ${MANTENIMIENTO}`)).toBeVisible();
-      await page.getByRole("link", { name: "Cambiar de área" }).click();
-      await page.waitForURL("**/elegir-area");
+      await expect(page.getByText(`Tu área: ${ADMINISTRACION}`)).toBeVisible();
+      await expect(page.getByRole("link", { name: "Cambiar de área" })).toHaveCount(0);
+      await expect(page.getByText("Para cambiar de área, pedíselo a tu referente.")).toBeVisible();
+
+      // /elegir-area igual se puede abrir por URL: ahí el que decide es el backend, que exige el código.
+      await page.goto("/elegir-area");
 
       const guardar = page.getByRole("button", { name: "Guardar mi área" });
       await page.getByRole("radio", { name: new RegExp(TECNICO) }).check();
@@ -96,16 +99,15 @@ test.describe("cambiar de área (vista simple, 390×844)", () => {
       await page.waitForURL("**/mi-puesto");
       await expect(page.getByText(`Tu área: ${TECNICO}`)).toBeVisible();
 
-      // Segunda visita en la misma pestaña: el botón no arrastra el «cargando» de la anterior.
-      await page.getByRole("link", { name: "Cambiar de área" }).click();
-      await page.waitForURL("**/elegir-area");
+      // Segunda visita (por URL): el botón no arrastra el «cargando» de la anterior.
+      await page.goto("/elegir-area");
       await expect(guardar).not.toHaveAttribute("aria-busy", "true");
-      await page.getByRole("radio", { name: new RegExp(ADMINISTRACION) }).check();
+      await page.getByRole("radio", { name: new RegExp(MANTENIMIENTO) }).check();
       await expect(guardar).toBeEnabled();
       await guardar.click();
 
       // Ya cambió hoy: el mensaje del backend con la fecha en que puede volver a cambiar, y el cuadro se puede cerrar.
-      const otraVez = page.getByRole("dialog", { name: `Cambiarte a ${ADMINISTRACION}` });
+      const otraVez = page.getByRole("dialog", { name: `Cambiarte a ${MANTENIMIENTO}` });
       await otraVez.getByLabel("Código de acceso").fill(CODIGO_DEMO);
       await otraVez.getByRole("button", { name: "Cambiar de área" }).click();
       await expect(otraVez.getByText(/Ya cambiaste de área hace poco\. Vas a poder cambiarla de nuevo el/).first()).toBeVisible();
@@ -121,9 +123,9 @@ test.describe("cambiar de área (vista simple, 390×844)", () => {
         data: {
           nombre: "Prueba",
           apellido: "Cambio de área",
-          puesto: "Auxiliar de limpieza",
-          rol: "MAESTRANZA",
-          sectorId: id(MANTENIMIENTO),
+          puesto: "Recepcionista",
+          rol: "ADMINISTRATIVO",
+          sectorId: id(ADMINISTRACION),
           activo: false,
         },
       });

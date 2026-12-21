@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { DatosContacto } from "@/components/Contacto";
-import { EnlaceBoton } from "@/components/ui/Boton";
 import { Contenido, Encabezado } from "@/components/ui/Encabezado";
 import { Icono } from "@/components/ui/Icono";
 import { Mensaje, Vacio } from "@/components/ui/Mensaje";
@@ -80,9 +79,9 @@ export function PantallaMiPuesto({ inicial, sectores, pistaCodigo }: Props) {
         )}
         <p className="mb-3.5 flex flex-wrap items-center gap-x-2 text-[15px] text-tinta-suave">
           <span>Tu área: {mp.sector}</span>
-          <EnlaceBoton href="/elegir-area" variante="enlace" tamano="chico">
-            Cambiar de área
-          </EnlaceBoton>
+          {/* Sin enlace a Cambiar de área: Mi puesto solo se ve con el área confirmada (la primera elección la fuerza
+              el layout). El cambio sigue en /elegir-area y lo controla el backend: exige el código del área nueva. */}
+          <span>Para cambiar de área, pedíselo a tu referente.</span>
         </p>
         {conOtraArea && (
           <SelectorOtraArea sectores={sectores} propia={usuario.sector.id} valor={ajena?.id ?? null} alElegir={setAjena} />
