@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-737%20en%20CI%20%2B%2016%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-783%20en%20CI%20%2B%2018%20e2e%20a%20mano-A8152E)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -23,6 +23,7 @@
 - [Una app, seis experiencias: roles y vistas](#una-app-seis-experiencias-roles-y-vistas)
 - [Capturas](#capturas)
 - [Arquitectura](#arquitectura)
+- [Estilo](#estilo)
 - [Seguridad y privacidad](#seguridad-y-privacidad)
 - [Calidad: cómo se prueba](#calidad-cómo-se-prueba)
 - [Puesta en marcha local](#puesta-en-marcha-local)
@@ -182,7 +183,7 @@ flowchart LR
 | Base de datos | **PostgreSQL 16** (H2 en desarrollo), migraciones con **Flyway** | Esquema versionado y reproducible. Nunca se edita una migración aplicada. |
 | Documentación de API | springdoc / **Swagger UI** | Contrato navegable y probable desde el navegador. |
 | Frontend | **Next.js 16** (App Router, Cache Components), **React 19**, **TypeScript strict** | Render en servidor, rutas protegidas y streaming. Sin `any` en todo el código. |
-| Estilos | **Tailwind CSS 4** con paleta propia y tipografía **Atkinson Hyperlegible** | Fuente diseñada para baja visión, con contraste AA. |
+| Estilos | **Tailwind CSS 4** con tokens propios (bordó y grises) y tipografía **Figtree** | Identidad visual del Centro con contraste AA verificado por tests. Movimiento con CSS y View Transitions, sin librerías. Ver [Estilo](#estilo). |
 | Estado y formularios | **Zustand** (solo sesión y contador), **Zod** (validación) | Los mensajes de Zod son idénticos a los del backend: el error se ve igual venga de donde venga. |
 | Agente | **Python 3.12, FastAPI**, httpx, SDK de MCP 1.x | Servicio aparte para el agente de la Biblioteca. Habla con el backend solo por HTTP, con el JWT de la persona, y con Gemini por HTTP, sin SDK, igual que el backend. Incluye un servidor MCP para usarlo desde un cliente MCP. |
 | Pruebas | **JUnit + MockMvc**, **Vitest**, **Playwright**, **pytest** | Del servicio a la pantalla, contra el sistema real. |
@@ -200,6 +201,112 @@ flowchart LR
 | Todos los días a las 7:00 | Avisa a cada autor lo que vence en 3 días y a Dirección los mensajes del buzón fuera de plazo. |
 | Lunes a las 8:00 | Envía a cada persona el resumen semanal: avisos, agenda y pedidos pendientes y vencidos. |
 | Todos los días a las 3:00 | Limpia los tokens revocados que ya vencieron. |
+
+## Estilo
+
+### Paleta
+
+Todos los colores son tokens: variables CSS en [`app/globals.css`](frontend-next/app/globals.css), expuestas como colores de Tailwind en [`tailwind.config.mts`](frontend-next/tailwind.config.mts). Ningún componente usa un color suelto. Hay dos excepciones, que llevan el mismo valor que su token:
+
+- `themeColor` en `app/layout.tsx`: la metadata no puede leer variables CSS.
+- [`public/organigrama.svg`](frontend-next/public/organigrama.svg): es un archivo estático.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `primario` | `#A8152E` bordó | Botones principales, enlaces, foco, pantalla activa, Dirección |
+| `primario-hover` | `#86101F` | Botón principal al pasar el puntero |
+| `primario-fondo` | `#FBEAEC` | Fondos suaves con acento bordó |
+| `tinta` | `#26262A` | Texto |
+| `tinta-suave` | `#575759` | Texto secundario |
+| `pared` | `#F4F4F5` | Fondo de la app |
+| `pared-2` | `#E4E4E7` | Bloques neutros, esqueletos |
+| `papel` | `#FFFFFF` | Tarjetas y diálogos |
+| `borde` | `#8A8A93` | Bordes de campos y controles |
+| `error`, `ok`, `info`, `alerta`, `violeta` | `#B3261E`, `#1B6E48`, `#2C5282`, `#8A5300`, `#5B2D82` (cada uno con su fondo) | Mensajes y etiquetas de estado |
+
+Cada rol tiene su color, que se ve en el encabezado y en las tarjetas del login:
+
+| Rol | Color |
+|---|---|
+| Dirección | `#A8152E` |
+| Comunicación | `#7A1F5C` |
+| Referente | `#2D5F5D` |
+| Profesional | `#3E4B7A` |
+| Administrativo | `#8A4513` |
+| Maestranza | `#E3B341` |
+
+El ocre de Maestranza no da contraste con texto blanco, así que su encabezado lleva texto `tinta`.
+
+La tipografía es **Figtree**. Se carga con `next/font`, servida desde la propia app y con `display: swap`.
+
+Los botones miden 48 px de alto, o 44 px en su tamaño chico. En la vista simple de Maestranza miden 60 y 56 px. El foco visible es un contorno bordó de 3 px. Sobre el encabezado de color, el contorno toma el color del texto.
+
+### Contraste (WCAG 2.1)
+
+El test [`contraste.test.ts`](frontend-next/tests/unit/contraste.test.ts) lee los tokens de `globals.css` y calcula los ratios con la fórmula de WCAG. Si alguien cambia un tono y un par queda por debajo, el test falla. Los mínimos son 4,5:1 para texto (AA) y 3:1 para componentes de interfaz. Ningún tono del PDF necesitó ajuste.
+
+| Par | Ratio | Mínimo |
+|---|---|---|
+| Bordó `#A8152E` sobre fondo `#F4F4F5` | 6,80 | 4,5 |
+| Bordó sobre blanco | 7,47 | 4,5 |
+| Texto blanco sobre bordó | 7,47 | 4,5 |
+| Texto blanco sobre bordó hover `#86101F` | 9,96 | 4,5 |
+| Gris `#575759` sobre `#F4F4F5` (texto chico) | 6,56 | 4,5 |
+| Gris `#575759` sobre blanco | 7,21 | 4,5 |
+| Gris `#575759` sobre `#E4E4E7` | 5,68 | 4,5 |
+| Texto `#26262A` sobre `#F4F4F5` | 13,71 | 4,5 |
+| Texto `#26262A` sobre blanco | 15,07 | 4,5 |
+| Texto `#26262A` sobre `#E4E4E7` | 11,88 | 4,5 |
+| Texto `#26262A` sobre `#FBEAEC` | 12,98 | 4,5 |
+| Bordó sobre `#FBEAEC` | 6,43 | 4,5 |
+| Bordó hover sobre `#FBEAEC` (organigrama) | 8,58 | 4,5 |
+| Error `#B3261E` sobre `#FDECEC` | 5,72 | 4,5 |
+| Ok `#1B6E48` sobre `#E6F2EB` | 5,42 | 4,5 |
+| Info `#2C5282` sobre `#E9EFF7` | 6,89 | 4,5 |
+| Alerta `#8A5300` sobre `#FFF4DB` | 5,79 | 4,5 |
+| Violeta `#5B2D82` sobre `#F1EAF7` | 8,33 | 4,5 |
+| Texto blanco sobre `#26262A` | 15,07 | 4,5 |
+| Texto blanco sobre Comunicación `#7A1F5C` | 9,64 | 4,5 |
+| Texto blanco sobre Referente `#2D5F5D` | 7,23 | 4,5 |
+| Texto blanco sobre Profesional `#3E4B7A` | 8,43 | 4,5 |
+| Texto blanco sobre Administrativo `#8A4513` | 7,14 | 4,5 |
+| Texto `#26262A` sobre Maestranza `#E3B341` | 7,75 | 4,5 |
+| Borde `#8A8A93` sobre blanco | 3,42 | 3 |
+| Borde `#8A8A93` sobre `#F4F4F5` | 3,11 | 3 |
+
+### Movimiento
+
+El movimiento se hace con CSS y con la API de View Transitions, sin librerías. Las duraciones van de 150 a 300 ms y son tokens, igual que el easing:
+
+- Duraciones: `--dur-corta` (150 ms), `--dur-media` (220 ms) y `--dur-larga` (300 ms).
+- Easing: `--ease` para lo que entra y `--ease-salida` para lo que se va.
+
+Lo que se anima seguido solo usa `transform` y `opacity`. Ninguna animación bloquea la interacción.
+
+| Dónde | Qué |
+|---|---|
+| Cambio de pantalla | Crossfade con el `<ViewTransition>` de React 19 en el layout de la app. Si el navegador no tiene View Transitions, la pantalla cambia sin animación. |
+| Barra de navegación | Un indicador se desliza desde el ítem que se deja hasta el activo. Si JavaScript no cargó o el sistema usa colores forzados, queda la marca fija. |
+| Diálogos (`ModalCodigoArea` y los demás `<dialog>`) | Entrada con fade y escala desde 0,96, con `@starting-style`. La salida es suave: el diálogo se desmonta recién cuando termina. El fondo se oscurece y se difumina con `backdrop-filter`. |
+| Listas (tareas de Mi puesto, avisos de Inicio, Agenda, Pedidos, Notificaciones) | Aparición escalonada corta al cargar: 30 ms entre ítems y como máximo 180 ms. |
+| Mi puesto | Al tildar una tarea, el check se dibuja y la barra de avance se llena con una transición. |
+| Secciones que se despliegan (`Plegable`: "Nuevo pedido", "Agregar documento", "Nuevo usuario" y otras) | La altura se anima hasta `auto` con `interpolate-size` y `::details-content`, con un fade del contenido. |
+| Pestañas de Equipo | El panel cambia de altura animado y el contenido nuevo entra con un fade. |
+| Carga | Esqueletos con un brillo suave en lugar de "Cargando…". Los lectores de pantalla siguen oyendo el texto, con `role="status"`. |
+| Confirmaciones | Toasts que entran desde abajo, en una región `aria-live`, como "Aviso publicado", "Pedido … enviado" y "Área desbloqueada". Duran 4 segundos y salen con un fade. |
+| Tarjetas y botones | Elevación leve al pasar el puntero y escala 0,98 al presionar. |
+
+Con **`prefers-reduced-motion: reduce`** se apaga todo el movimiento no esencial. Ese bloque va al final de `globals.css` y lleva las animaciones y transiciones a 0,01 ms, sin demoras, también las del fondo de los diálogos y los plegables. Además apaga las View Transitions y el brillo de los esqueletos. Los cambios de estado siguen ocurriendo, pero sin animar.
+
+La **vista simple de Maestranza** prioriza la claridad sobre el efecto:
+
+- **Quedan:** el fade de los diálogos y los toasts, el check y la barra de avance.
+- **Se apagan:** el crossfade entre pantallas, el escalonado, la escala de los diálogos, las elevaciones y el brillo de los esqueletos.
+
+Playwright corre con `reducedMotion: 'reduce'`, para que las capturas sean estables. [`movimiento.spec.ts`](frontend-next/tests/e2e/movimiento.spec.ts) tiene dos pruebas:
+
+- Con `reduce`, recorre la navegación, las pestañas de Equipo, la barra de avance, el cuadro del código y un plegable, y verifica que no quede ninguna transición ni animación activa.
+- Sin `reduce`, como control, verifica que esas mismas transiciones duren lo que dicen los tokens.
 
 ## Seguridad y privacidad
 
@@ -219,15 +326,15 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**753 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **737 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **16 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**801 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **783 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **18 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
 | Backend | JUnit 5 + MockMvc | 191 tests (en Windows se saltea 1) + una matriz parametrizada de 850 casos | Sí | Quién publica qué: la matriz de `AlcancePublicacionServiceTest` (840 combinaciones de rol × facultad × tipo × destino, con el ateneo como tipo nuevo; 6 casos de moderación por rol y 4 casos con nombre), y de punta a punta el 403 sin permiso, el 201 con facultad, asignar y quitar facultades solo desde Gestión y su auditoría. Agenda: el filtro Mi sector / Todo el Centro, la reunión del equipo de gestión solo para referentes y Dirección, los cambios de horario el día que rigen y la fecha obligatoria solo para ese tipo. Equipo: las filas de a quién acudir, los contadores de los accesos de Inicio y los Valores del Centro (visibles para todos, con PDF y sin indexar). Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, cambio de área con código (403 sin código o con uno incorrecto, exentos la primera elección y confirmar la misma, 429 con el contador compartido con "Ver otra área"), código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
 | Integración | Testcontainers + PostgreSQL con pgvector | 51 | Sí | Migraciones (incluida V7), el filtro de la Agenda en PostgreSQL, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 208 | Sí | La navegación (barra fija de 5, maestranza con 4, pantalla actual marcada), los accesos de Inicio según permisos y contadores, el filtro de la Agenda, Equipo (pestañas, organigrama con zoom y en texto, tabla de a quién acudir), la fecha «Rige desde» en Publicar. Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend) y Cambiar de área (Mi puesto sin el enlace en las dos vistas, el cuadro del código, error y reintento, 429 con la hora, cancelar, los exentos sin código, y el botón que nunca queda cargando después de un error o de un cambio). |
+| Lógica del frontend | Vitest | 254 | Sí | Estilo: el contraste WCAG de cada par de tokens, los toasts (región `aria-live`, salida y reemplazo), los esqueletos (texto para lectores de pantalla), la espera de las animaciones antes de cerrar un diálogo y el panel con altura animada. La navegación (barra fija de 5, maestranza con 4, pantalla actual marcada), los accesos de Inicio según permisos y contadores, el filtro de la Agenda, Equipo (pestañas, organigrama con zoom y en texto, tabla de a quién acudir), la fecha «Rige desde» en Publicar. Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend) y Cambiar de área (Mi puesto sin el enlace en las dos vistas, el cuadro del código, error y reintento, 429 con la hora, cancelar, los exentos sin código, y el botón que nunca queda cargando después de un error o de un cambio). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
-| Navegador real | Playwright (Chromium) | 16 | No, a mano | Ver el detalle abajo. |
+| Navegador real | Playwright (Chromium) | 18 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
@@ -241,6 +348,7 @@ Los escenarios de Playwright:
 - **Administración** abre Publicar desde Inicio y publica un cambio de horario para todo el Centro con su facultad (solo ve ese tipo). Sin «Rige desde» no se publica; con la fecha, otra área lo recibe en Inicio y lo ve en su Agenda ese día, enlazado al aviso. Un **referente** no tiene ese tipo en el selector, y si lo manda directo a la API recibe 403 con el mensaje de la facultad que falta.
 - **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
+- **Movimiento:** con `reduce` no queda ninguna transición ni animación activa en la navegación, las pestañas, la barra de avance, el diálogo y su fondo ni en un plegable. Sin `reduce`, como control, cada una dura lo que marca su token. Ver [Estilo](#estilo).
 
 **En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest. Playwright y el nivel 2 de los evals se corren a mano.
 
