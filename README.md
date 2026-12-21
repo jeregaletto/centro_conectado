@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-554%20en%20CI%20%2B%2010%20e2e%20a%20mano-0E7C66)
+![Tests](https://img.shields.io/badge/tests-715%20en%20CI%20%2B%2015%20e2e%20a%20mano-0E7C66)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -66,14 +66,14 @@ Centro Conectado ordena esa comunicación con una regla simple: **lo oficial va 
 | Módulo | Qué hace |
 |---|---|
 | **Áreas** | El centro se organiza en 20 áreas. En el primer ingreso cada persona confirma la suya o elige otra, y la puede cambiar una vez por día. Las de conducción y docencia las asigna Gestión. Elegir un área no cambia el rol ni los permisos, y cada cambio queda registrado. |
-| **Inicio** | Todo lo del día en una pantalla: avisos fijados y de lectura obligatoria con "Marcar como leído", agenda de hoy, novedades, pedidos pendientes del área y avance de tareas. |
+| **Inicio** | Todo lo del día en una pantalla: avisos fijados y de lectura obligatoria con "Marcar como leído", agenda de hoy, novedades, pedidos pendientes del área y avance de tareas. Desde Inicio se abren Pedidos y Buzón (con su contador), Publicar y Gestión (solo con permiso) y Mi cuenta. |
 | **Avisos** | Tres tipos: novedad, cambio de horario y urgente (los dos últimos notifican al sector). Se pueden fijar, pedir confirmación de lectura y dirigir a todo el centro o a sectores. Cada tipo lo publica quien tiene la facultad o el rol que lo habilita ([quién publica qué](#quién-publica-qué)). Incluye panel de lecturas con porcentaje y lista de pendientes, y renovación o baja. |
-| **Agenda** | Vista semanal de eventos, capacitaciones y reuniones, con recordatorio automático configurable. "Agregar a mi calendario" exporta un `.ics` para que el celular ponga la alarma. |
+| **Agenda** | Vista semanal de eventos, capacitaciones, ateneos y reuniones, con recordatorio automático configurable. Filtro **Mi sector** (por defecto) o **Todo el Centro**, aplicado por el backend. Los cambios de horario aparecen el día que rigen, enlazados a su aviso. La reunión del equipo de gestión de los miércoles la ven solo referentes y Dirección. "Agregar a mi calendario" exporta un `.ics` para que el celular ponga la alarma. |
 | **Mi puesto** | Checklist diario y semanal por sector y puesto, con ícono por tarea. Muestra el avance del día, el contacto del referente con botón de llamada y los protocolos del sector. El referente ve en tiempo real el avance de cada persona. |
 | **Pedidos entre áreas** | Pedidos e interconsultas con código (`PED-000123`), prioridad y plazo. Siguen el circuito pendiente, en curso y resuelto o rechazado (con motivo obligatorio), y quien pidió puede cancelarlo. Bandejas de recibidos y enviados, y tablero general para Dirección con los vencidos. |
 | **Buzón** | Consultas, sugerencias y reclamos con plazo de respuesta de 72 h. El **anonimato es real**: si se elige, el sistema no guarda ni autor ni sector, y el seguimiento se hace con un código único. |
-| **Quién es quién** | Directorio con búsqueda, teléfono, interno, WhatsApp y mail. Incluye "¿A quién acudo?" por tema y sectores con su referente. |
-| **Biblioteca** | Protocolos, manual de inducción, reglamentos, documentación institucional y kit de bienvenida, con categoría, versión, vigencia y marca de "por vencer". |
+| **Equipo** | Organigrama del Centro (con zoom y también en texto), directorio con búsqueda, teléfono, interno, WhatsApp y mail, y la tabla "A quién acudir" por tema: algunas filas llevan al área de quien consulta o directo al Buzón. La ruta vieja `/quien-es-quien` redirige acá. |
+| **Biblioteca** | Protocolos, manual de inducción, reglamentos, documentación institucional (incluidos los Valores del Centro) y kit de bienvenida, con categoría, versión, vigencia y marca de "por vencer". |
 | **Notificaciones** | Bandeja in-app con contador en la campanita. Avisa de urgentes, cambios de horario, pedidos nuevos o actualizados, respuestas del buzón, recordatorios de agenda y contenido por vencer, y los lunes a las 8:00 envía un resumen semanal. |
 | **Gestión** | Según permisos: responder el buzón, armar el checklist de cada sector, ver el tablero de pedidos y administrar usuarios (alta, contraseña temporal, baja y facultades de publicación). |
 
@@ -87,7 +87,9 @@ Centro Conectado ordena esa comunicación con una regla simple: **lo oficial va 
 | **Profesional** / **Administrativo** | Completa | Lo básico, más lo que habiliten sus [facultades](#quién-publica-qué). |
 | **Maestranza** | **Simple** | Lo básico, con íconos grandes, texto breve y 4 botones: Inicio, Mi puesto, Pedidos y Buzón. |
 
-**Lo básico, para todos:** leer y confirmar avisos, ver la agenda, tildar sus tareas, hacer y seguir pedidos, escribir al buzón (con opción anónima) y consultar el directorio y la biblioteca.
+**Lo básico, para todos:** leer y confirmar avisos, ver la agenda, tildar sus tareas, hacer y seguir pedidos, escribir al buzón (con opción anónima) y consultar el equipo y la biblioteca.
+
+**Navegación.** En la vista completa, la barra es fija e igual para todos los roles: **Inicio, Mi puesto, Agenda, Biblioteca y Equipo** (abajo en el celular, a la izquierda desde una pantalla ancha). Pedidos, Buzón, Publicar, Gestión y Mi cuenta se abren desde Inicio; Publicar y Gestión aparecen solo para quien tiene permiso. Maestranza conserva sus 4 botones grandes.
 
 ### Quién publica qué
 
@@ -114,7 +116,9 @@ Las facultades **no viajan en el JWT**: el backend las lee de la base en cada pe
 
 - Los cambios de horario los publica solo quien tiene la facultad, no los referentes.
 - Los urgentes los publican Dirección, Subgerencia, quien tenga la facultad y el referente para su propia área.
-- Los cambios de horario no se duplican en la Agenda por ahora.
+- Un cambio de horario lleva la fecha desde la que rige (obligatoria solo para ese tipo, `avisos.rige_desde`, migración V7) y aparece en la Agenda ese día, derivado del aviso: no se copia a la tabla de eventos y se edita desde el aviso.
+- La reunión del equipo de gestión es los miércoles y la ven solo referentes y Dirección (`eventos.solo_referentes`). La Agenda no tiene recurrencia: el seed carga las próximas semanas.
+- En el organigrama, las áreas de línea punteada tienen la ubicación a confirmar: Gestión de calidad (incluye comunicación), Capacitación y docencia (DICAD), Investigación y protocolos, Técnico y Mantenimiento. La Comisión directiva y el apoyo externo en comunicación figuran como externos.
 - Subgerencia publica como Dirección: lleva ese rol, sin un rol nuevo.
 - Calidad publica por facultades, como cualquier persona, y conserva la moderación.
 - En la Agenda, las capacitaciones van con su facultad, y los eventos y reuniones con la de novedades. El referente publica eventos y reuniones para su área.
@@ -133,6 +137,10 @@ Las capturas las genera la suite de pruebas de punta a punta contra el sistema r
 | Dirección: Inicio | Dirección: Gestión del buzón | Dirección: detalle de pedido |
 |---|---|---|
 | <img src="frontend-next/tests/e2e/capturas/direccion-inicio.png" width="260" alt="Inicio de Dirección"> | <img src="frontend-next/tests/e2e/capturas/direccion-gestion.png" width="260" alt="Gestión del buzón"> | <img src="frontend-next/tests/e2e/capturas/direccion-pedidos-detalle.png" width="260" alt="Detalle de pedido con historial"> |
+
+| Equipo: organigrama | Terapista: Agenda de su sector | Dirección: Agenda de todo el Centro |
+|---|---|---|
+| <img src="frontend-next/tests/e2e/capturas/direccion-equipo.png" width="260" alt="Equipo con el organigrama del Centro"> | <img src="frontend-next/tests/e2e/capturas/terapista-agenda-sector.png" width="260" alt="Agenda filtrada por Mi sector"> | <img src="frontend-next/tests/e2e/capturas/direccion-agenda-centro.png" width="260" alt="Agenda de todo el Centro con la reunión del equipo de gestión"> |
 
 ## Arquitectura
 
@@ -211,24 +219,25 @@ flowchart LR
 
 ## Calidad: cómo se prueba
 
-**666 pruebas automáticas, más una matriz parametrizada de 730 casos de permisos.** **652 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **14 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**730 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **715 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **15 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
-| Backend | JUnit 5 + MockMvc | 154 tests (en Windows se saltea 1) + una matriz parametrizada de 730 casos | Sí | Quién publica qué: la matriz de `AlcancePublicacionServiceTest` (720 combinaciones de rol × facultad × tipo × destino, 6 casos de moderación por rol y 4 casos con nombre), y de punta a punta el 403 sin permiso, el 201 con facultad, asignar y quitar facultades solo desde Gestión y su auditoría. Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
-| Integración | Testcontainers + PostgreSQL con pgvector | 49 | Sí | Migraciones, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
-| Lógica del frontend | Vitest | 162 | Sí | Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
+| Backend | JUnit 5 + MockMvc | 186 tests (en Windows se saltea 1) + una matriz parametrizada de 850 casos | Sí | Quién publica qué: la matriz de `AlcancePublicacionServiceTest` (840 combinaciones de rol × facultad × tipo × destino, con el ateneo como tipo nuevo; 6 casos de moderación por rol y 4 casos con nombre), y de punta a punta el 403 sin permiso, el 201 con facultad, asignar y quitar facultades solo desde Gestión y su auditoría. Agenda: el filtro Mi sector / Todo el Centro, la reunión del equipo de gestión solo para referentes y Dirección, los cambios de horario el día que rigen y la fecha obligatoria solo para ese tipo. Equipo: las filas de a quién acudir, los contadores de los accesos de Inicio y los Valores del Centro (visibles para todos, con PDF y sin indexar). Login y bloqueo, permisos por rol, circuito de pedidos, anonimato del buzón, elección de área e invalidación de sesiones, código de acceso a otras áreas (403 sin desbloqueo, solo lectura, 429 con Retry-After), y el asistente: fragmentado, detector de datos de pacientes, límites con Retry-After, búsqueda de fragmentos sin texto en logs ni métricas, proveedor de IA y cálculo de la calibración. |
+| Integración | Testcontainers + PostgreSQL con pgvector | 51 | Sí | Migraciones (incluida V7), el filtro de la Agenda en PostgreSQL, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
+| Lógica del frontend | Vitest | 191 | Sí | La navegación (barra fija de 5, maestranza con 4, pantalla actual marcada), los accesos de Inicio según permisos y contadores, el filtro de la Agenda, Equipo (pestañas, organigrama con zoom y en texto, tabla de a quién acudir), la fecha «Rige desde» en Publicar. Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) y "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
-| Navegador real | Playwright (Chromium) | 14 | No, a mano | Ver el detalle abajo. |
+| Navegador real | Playwright (Chromium) | 15 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
 
-- **Dirección** recorre todas las pantallas sin errores en la consola, publica un aviso y lo ve en Inicio. Después **maestranza** lo marca como leído y su campanita baja, en pantalla y en el servidor.
-- **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más. Tilda y destilda una tarea, y si intenta publicar es rechazada.
+- **Dirección** recorre todas las pantallas sin errores en la consola, con la barra fija de 5 y los accesos de Inicio (Pedidos, Buzón, Publicar, Gestión y Mi cuenta). `/quien-es-quien` redirige a Equipo, que muestra el organigrama, el directorio y a quién acudir. En la Agenda, con «Todo el Centro», ve la reunión del equipo de gestión. Publica un aviso y lo ve en Inicio. Después **maestranza** lo marca como leído y su campanita baja, en pantalla y en el servidor.
+- **Maestranza**, en un celular de 390×844, tiene una barra de 4 botones con objetivos táctiles de 56 px o más, y en Inicio solo el enlace a Mi cuenta. Tilda y destilda una tarea, y si intenta publicar es rechazada.
 - **Cerrar sesión** deja inválido el token aunque alguien lo hubiera copiado.
 - **Referente de Neurorehabilitación** elige Traumatología en Gestión → Tareas: el backend le niega las tareas hasta que ingresa el código de acceso, con un código incorrecto ve el error, y con `123CENTRO` ve el área en solo lectura.
-- **Terapista** (profesional) elige "Ver otra área" en Mi puesto: el área queda bloqueada y se abre el cuadro del código con el foco en el campo. Esc lo cierra y "Ingresar código" lo reabre. Con un código incorrecto y Enter ve el error; con `123CENTRO` ve las tareas y el avance en solo lectura, con el vencimiento, y vuelve a su área.
-- **Administración** publica un cambio de horario para todo el Centro con su facultad (solo ve ese tipo) y otra área lo recibe. Un **referente** no tiene ese tipo en el selector, y si lo manda directo a la API recibe 403 con el mensaje de la facultad que falta.
+- **Terapista** (profesional) tiene la misma barra y, en Inicio, solo Pedidos, Buzón y Mi cuenta. Su Agenda abre en «Mi sector» con el ateneo de su área; con «Todo el Centro» suma lo general, y la reunión del equipo de gestión no le llega ni pidiéndola directo a la API.
+- **Terapista** elige "Ver otra área" en Mi puesto: el área queda bloqueada y se abre el cuadro del código con el foco en el campo. Esc lo cierra y "Ingresar código" lo reabre. Con un código incorrecto y Enter ve el error; con `123CENTRO` ve las tareas y el avance en solo lectura, con el vencimiento, y vuelve a su área.
+- **Administración** abre Publicar desde Inicio y publica un cambio de horario para todo el Centro con su facultad (solo ve ese tipo). Sin «Rige desde» no se publica; con la fecha, otra área lo recibe en Inicio y lo ve en su Agenda ese día, enlazado al aviso. Un **referente** no tiene ese tipo en el selector, y si lo manda directo a la API recibe 403 con el mensaje de la facultad que falta.
 - **Referente de Neurorehabilitación** publica para su área. Si se manipula el formulario para publicar en Traumatología, el error aparece en su campo y la API lo rechaza igual.
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 
@@ -327,7 +336,7 @@ Tres cosas que pueden pasar:
 
 ### Qué probar
 
-Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos con la contraseña `Centro2026!`. El asistente está arriba de todo en **Más → Biblioteca**.
+Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos con la contraseña `Centro2026!`. El asistente está arriba de todo en **Biblioteca**, en la barra de navegación.
 
 | Usuario | Pregunta | Qué pasa |
 |---|---|---|
@@ -616,7 +625,7 @@ Contrato completo y navegable en **Swagger UI**: `http://localhost:8080/swagger-
 | Autenticación | `POST /auth/login` · `GET /auth/me` · `POST /auth/cambiar-password` · `POST /auth/logout` |
 | Inicio | `GET /inicio` (todo en un request) · `GET /resumen-semanal` |
 | Avisos | `GET/POST /avisos` · `POST /avisos/{id}/leido` · `GET /avisos/{id}/lecturas` · `GET /avisos/publicados` · `GET /avisos/por-vencer` · `POST /avisos/{id}/renovar` |
-| Agenda | `GET/POST /agenda` · `GET /agenda/{id}/ics` |
+| Agenda | `GET /agenda?alcance=SECTOR\|CENTRO` (por defecto `SECTOR`) · `POST /agenda` · `GET /agenda/{id}/ics` |
 | Mi puesto | `GET /mi-puesto` · `POST/DELETE /mi-puesto/tareas/{id}/completar` · `GET /puesto/avance` · `GET/POST/PUT/DELETE /puesto/tareas` · `POST /puesto/acceso-area` (código de acceso de la demo; las lecturas de un área ajena llevan `X-Acceso-Area`) |
 | Pedidos | `GET /pedidos/recibidos`, `/enviados`, `/todos` · `POST /pedidos` · `PATCH /pedidos/{id}/estado` · `POST /pedidos/{id}/comentarios` |
 | Buzón | `POST /buzon` · `GET /buzon/mios` · `GET /buzon/seguimiento/{codigo}` · `GET /buzon/gestion` · `POST /buzon/{id}/responder` |
