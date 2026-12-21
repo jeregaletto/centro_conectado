@@ -1,5 +1,6 @@
 package com.centroconectado.api.avisos;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
@@ -58,6 +59,10 @@ public class Aviso {
     @Column(nullable = false)
     private boolean activo = true;
 
+    /** Desde qué día rige. Solo en los cambios de horario: la Agenda lo muestra ese día. */
+    @Column(name = "rige_desde")
+    private LocalDate rigeDesde;
+
     /** Vacío = todo el Centro. */
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "aviso_sectores",
@@ -103,6 +108,8 @@ public class Aviso {
     public boolean isActivo() { return activo; }
     public void setActivo(boolean activo) { this.activo = activo; }
     public Set<Sector> getSectores() { return sectores; }
+    public LocalDate getRigeDesde() { return rigeDesde; }
+    public void setRigeDesde(LocalDate rigeDesde) { this.rigeDesde = rigeDesde; }
 
     public void reemplazarSectores(Set<Sector> nuevos) {
         sectores.clear();

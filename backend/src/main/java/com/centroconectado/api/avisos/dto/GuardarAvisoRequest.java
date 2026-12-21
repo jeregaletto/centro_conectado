@@ -1,5 +1,6 @@
 package com.centroconectado.api.avisos.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -17,6 +18,8 @@ public record GuardarAvisoRequest(
         boolean requiereLectura,
         /** Opcional: si no viene, vence a los 30 días. */
         LocalDateTime vigenteHasta,
+        /** Desde qué día rige. Obligatorio solo para CAMBIO_HORARIO; en los otros tipos se ignora. */
+        LocalDate rigeDesde,
         /** Vacío = todo el Centro (si puede publicar ese tipo para todo el Centro). */
         List<Long> sectorIds) {
 }

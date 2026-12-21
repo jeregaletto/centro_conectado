@@ -5,7 +5,9 @@ import com.centroconectado.api.usuarios.TipoPublicacion;
 public enum TipoEvento {
     EVENTO,
     CAPACITACION,
-    REUNION;
+    REUNION,
+    /** Presentación y discusión de casos o temas clínicos entre profesionales. */
+    ATENEO;
 
     /** El mismo tipo en la regla de quién publica qué (los nombres coinciden). */
     public TipoPublicacion publicacion() {

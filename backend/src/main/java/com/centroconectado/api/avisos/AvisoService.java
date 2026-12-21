@@ -1,6 +1,7 @@
 package com.centroconectado.api.avisos;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -15,6 +16,7 @@ import com.centroconectado.api.avisos.dto.GuardarAvisoRequest;
 import com.centroconectado.api.avisos.dto.LecturasDto;
 import com.centroconectado.api.common.VigenciaPolicy;
 import com.centroconectado.api.common.exception.AccesoDenegadoException;
+import com.centroconectado.api.common.exception.CampoInvalidoException;
 import com.centroconectado.api.common.exception.PublicacionNoPermitidaException;
 import com.centroconectado.api.common.exception.RecursoNoEncontradoException;
 import com.centroconectado.api.notificaciones.NotificacionService;
@@ -35,6 +37,9 @@ public class AvisoService {
     /** Notificaciones que se bajan solas cuando la persona lee el aviso. */
     private static final Set<TipoNotificacion> NOTIFICACIONES_DE_LECTURA = EnumSet.of(
             TipoNotificacion.AVISO_LECTURA_OBLIGATORIA, TipoNotificacion.AVISO_URGENTE, TipoNotificacion.CAMBIO_HORARIO);
+
+    /** Mismo texto que el schema de Publicar en el frontend. */
+    public static final String MENSAJE_RIGE_DESDE = "Indicá desde qué día rige el cambio de horario";
 
     /** Ruta del frontend que muestra el aviso en Inicio. */
     public static String linkDe(Long avisoId) {
@@ -86,10 +91,12 @@ public class AvisoService {
     @Transactional
     public AvisoDto crear(GuardarAvisoRequest req, UsuarioAutenticado u) {
         Set<Sector> sectores = alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u);
+        LocalDate rigeDesde = rigeDesde(req);
         Usuario autor = usuarioRepository.getReferenceById(u.id());
         Aviso a = new Aviso(req.titulo().trim(), req.cuerpo().trim(), req.tipo(), req.fijado(),
                 req.requiereLectura(), autor, ahora(), vigencia.resolver(req.vigenteHasta()));
         a.reemplazarSectores(sectores);
+        a.setRigeDesde(rigeDesde);
         avisoRepository.save(a);
         notificarSiCorresponde(a, u.id());
         return toDto(a, false);
@@ -101,6 +108,7 @@ public class AvisoService {
         validarModeracion(a, u);
         // Quien edita tiene que poder publicar lo que queda: el tipo nuevo, a esas áreas.
         a.reemplazarSectores(alcance.resolver(req.tipo().publicacion(), req.sectorIds(), u));
+        a.setRigeDesde(rigeDesde(req));
         a.setTitulo(req.titulo().trim());
         a.setCuerpo(req.cuerpo().trim());
         a.setTipo(req.tipo());
@@ -231,7 +239,18 @@ public class AvisoService {
         List<String> sectores = a.getSectores().stream().map(Sector::getNombre).sorted().toList();
         return new AvisoDto(a.getId(), a.getTitulo(), a.getCuerpo(), a.getTipo(), a.isFijado(),
                 a.isRequiereLectura(), leido, a.getAutor().getId(), a.getAutor().getNombreCompleto(), a.getPublicadoEn(),
-                a.getVigenteHasta(), vigencia.porVencer(a.getVigenteHasta()), sectores);
+                a.getVigenteHasta(), vigencia.porVencer(a.getVigenteHasta()), a.getRigeDesde(), sectores);
+    }
+
+    /** Un cambio de horario dice desde cuándo rige (la Agenda lo muestra ese día); los demás tipos, no. */
+    private static LocalDate rigeDesde(GuardarAvisoRequest req) {
+        if (req.tipo() != TipoAviso.CAMBIO_HORARIO) {
+            return null;
+        }
+        if (req.rigeDesde() == null) {
+            throw new CampoInvalidoException("rigeDesde", MENSAJE_RIGE_DESDE);
+        }
+        return req.rigeDesde();
     }
 
     private static String resumen(String texto) {

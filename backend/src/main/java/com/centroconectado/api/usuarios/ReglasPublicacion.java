@@ -12,7 +12,7 @@ import java.util.Set;
  * <ul>
  *   <li>Rol con PUBLICAR_GENERAL (Dirección; Subgerencia lleva ese rol): todo, a todo el Centro.</li>
  *   <li>Con la facultad que habilita el tipo: ese tipo, a todo el Centro o a las áreas que elija.</li>
- *   <li>Rol con PUBLICAR_SECTOR (referente) sin facultad: novedades, urgentes, eventos y reuniones, solo para su
+ *   <li>Rol con PUBLICAR_SECTOR (referente) sin facultad: novedades, urgentes, eventos, reuniones y ateneos, solo para su
  *       área. Nunca cambios de horario ni capacitaciones.</li>
  *   <li>Cualquier otro caso: no publica.</li>
  * </ul>
@@ -21,7 +21,8 @@ public final class ReglasPublicacion {
 
     /** Lo que un referente publica para su área sin ninguna facultad. */
     public static final Set<TipoPublicacion> TIPOS_DEL_REFERENTE = Collections.unmodifiableSet(EnumSet.of(
-            TipoPublicacion.NOVEDAD, TipoPublicacion.URGENTE, TipoPublicacion.EVENTO, TipoPublicacion.REUNION));
+            TipoPublicacion.NOVEDAD, TipoPublicacion.URGENTE, TipoPublicacion.EVENTO, TipoPublicacion.REUNION,
+            TipoPublicacion.ATENEO));
 
     private ReglasPublicacion() {
     }

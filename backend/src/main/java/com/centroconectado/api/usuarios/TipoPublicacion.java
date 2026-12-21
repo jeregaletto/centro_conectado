@@ -10,7 +10,8 @@ public enum TipoPublicacion {
     URGENTE("Urgente"),
     EVENTO("Evento"),
     CAPACITACION("Capacitación"),
-    REUNION("Reunión");
+    REUNION("Reunión"),
+    ATENEO("Ateneo");
 
     private final String etiqueta;
 
