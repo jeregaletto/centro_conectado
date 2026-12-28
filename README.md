@@ -526,7 +526,7 @@ mvn test -Dtest=EvalsGemini -Devals.gemini=true -Dsurefire.failIfNoSpecifiedTest
 
 - 28 de 29 casos bien y ninguna fuga de permisos.
 - 21 llamadas al modelo, todas a `gemini-3.5-flash-lite`. Latencia mediana de 1,9 s y máxima de 12,2 s.
-- Falló `lim-02` ("se rompió un andador"). Pasó el umbral el fragmento 1 del documento correcto, pero la sección "Equipos dañados" está en el fragmento 2 (0.577). El modelo dijo, con razón, que no tenía la respuesta. El recall@k del nivel 1 cuenta por documento y no detecta este error.
+- Falló `lim-02` ("se rompió un andador"). Pasó el umbral el fragmento 1 del documento correcto, pero la sección "Equipos dañados" está en el fragmento 2, que no entró en el top-5 (el quinto, de 0.577, fue del Reglamento interno básico). El modelo dijo, con razón, que no tenía la respuesta. El recall@k del nivel 1 cuenta por documento y no detecta este error.
 
 ### Calibración del umbral
 
