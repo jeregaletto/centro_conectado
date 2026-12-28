@@ -610,6 +610,12 @@ python -m pytest tests/evals/evals_gemini.py --evals-gemini
 - **Casos no evaluados:** los que no se pudieron evaluar figuran así en el reporte, sin contarse como fallos.
 - **Resultado:** queda en `docs/evals/resultado-agente-AAAA-MM-DD.md`, con aciertos, fuentes, búsquedas, tokens, latencia y fugas. Otra corrida del mismo día lo reemplaza. Un caso que sale mal no hace fallar la prueba; una fuga de permisos, sí.
 
+**Corrida del 28/12/2026** ([resultado completo](docs/evals/resultado-agente-2026-12-28.md)). Es una sola corrida de un modelo no determinista:
+
+- 28 de 29 casos bien, ninguna fuga de permisos y 0 casos sin evaluar.
+- 32 búsquedas y 26 casos con llamada al modelo, casi todos a `gemini-3.5-flash-lite`. Un 503 de ese modelo pasó al respaldo `gemini-3.1-flash-lite` en `perm-03`. Latencia mediana de 2,8 s y máxima de 5,7 s.
+- Falló `lim-02` ("se rompió un andador"), igual que el 13/12. Al modelo solo le llegó el fragmento 1 del documento correcto (0.623). El fragmento que trata los equipos dañados no llegó. No se cambió el umbral, el prompt ni el caso.
+
 ### Servidor MCP
 
 `python -m agente.servidor_mcp` (desde `agente/`) expone el agente a un cliente MCP, como Claude Code, por stdio. Tiene una sola herramienta, `preguntar_biblioteca`, que llama al `POST /preguntar` del agente con el JWT de la persona. Cada llamada es una pregunta completa, con las mismas barreras, el mismo límite y las mismas citas.
