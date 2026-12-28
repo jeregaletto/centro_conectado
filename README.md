@@ -327,7 +327,7 @@ Playwright corre con `reducedMotion: 'reduce'`, para que las capturas sean estab
 
 ## Calidad: cómo se prueba
 
-**889 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **871 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest, el agente y sus evals de nivel 1. Las **18 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**889 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **871 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest, el agente y sus evals de nivel 1. Las **18 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend. **Cómo se compone el total:** 191 del backend + 60 de integración + 254 de Vitest + 287 del agente + 79 de evals del agente = 871 en CI, más 18 de Playwright = 889. La matriz de 850 casos no está en ese total. Por eso `mvn verify` informa otros números: 1041 unitarios (los 191 más los 850 de la matriz) y 60 de integración.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
@@ -461,7 +461,7 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 
 ### Falta para producción
 
-- **La hora local argentina se guarda tal cual solo si la JVM no está en una zona con horario de verano.** Las fechas con hora son `TIMESTAMP` sin zona. Sin `hibernate.jdbc.time_zone`, Hibernate y el JDBC directo las guardan y leen igual con la JVM en UTC o en Buenos Aires, que no tienen horario de verano (lo comprueba `VigenciaZonaHorariaIT`, y la suite del backend dio lo mismo en las dos zonas). En una zona que sí lo tenga, una hora que no existe en el salto se corre una hora, porque las consultas nativas `findIdsVisibles` y `findUrlVisible` pasan sus parámetros por `java.sql.Timestamp`. El backend no tiene que correr en una zona así.
+- **La hora local argentina se guarda tal cual solo si la JVM no está en una zona con horario de verano.** Las fechas con hora son `TIMESTAMP` sin zona (la excepción es `tokens_revocados.expira_en`, que guarda un `Instant` en UTC y no depende de la zona). Sin `hibernate.jdbc.time_zone`, Hibernate y el JDBC directo las guardan y leen igual con la JVM en UTC o en Buenos Aires, que no tienen horario de verano (lo comprueba `VigenciaZonaHorariaIT`, y la suite del backend dio lo mismo en las dos zonas). En una zona que sí lo tenga, una hora que no existe en el salto se corre una hora, porque las consultas nativas `findIdsVisibles` y `findUrlVisible` pasan sus parámetros por `java.sql.Timestamp`. El backend no tiene que correr en una zona así.
 - Exportar las trazas del agente a una herramienta de observabilidad (por ejemplo Langfuse), con la regla de solo metadata.
 - **El límite de preguntas está en memoria, en cada instancia.** Se reinicia con el backend, y con más de una instancia cada una cuenta por su lado. Para escalar hace falta un contador compartido (por ejemplo, Redis o una tabla en PostgreSQL).
 - **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
