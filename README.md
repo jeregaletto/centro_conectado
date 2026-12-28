@@ -8,7 +8,7 @@
 ![Next.js 16](https://img.shields.io/badge/Next.js-16-000000)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791)
-![Tests](https://img.shields.io/badge/tests-783%20en%20CI%20%2B%2018%20e2e%20a%20mano-A8152E)
+![Tests](https://img.shields.io/badge/tests-862%20en%20CI%20%2B%2018%20e2e%20a%20mano-A8152E)
 
 > Proyecto de tesis de **Jeremías Galetto**, Técnico Superior en Desarrollo de Software.
 > Diseñado para poder implementarse en producción en el **Centro Jerárquicos de Santa Fe (capital), Argentina**.
@@ -30,6 +30,7 @@
 - [Demo del asistente](#demo-del-asistente)
 - [Evals del asistente](#evals-del-asistente)
 - [Agente de la Biblioteca](#agente-de-la-biblioteca)
+  - [Evals del agente](#evals-del-agente)
   - [Servidor MCP](#servidor-mcp)
 - [Despliegue en producción](#despliegue-en-producción)
 - [API](#api)
@@ -326,7 +327,7 @@ Playwright corre con `reducedMotion: 'reduce'`, para que las capturas sean estab
 
 ## Calidad: cómo se prueba
 
-**801 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **783 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest y el agente. Las **18 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
+**880 pruebas automáticas, más una matriz parametrizada de 850 casos de permisos.** **862 corren en CI** en cada push a `main` y en cada pull request, junto con la matriz: backend, integración, Vitest, el agente y sus evals de nivel 1. Las **18 de Playwright se corren a mano**, porque necesitan el backend levantado. En Windows sin permisos para crear enlaces simbólicos se saltea una del backend.
 
 | Nivel | Herramienta | Cantidad | En CI | Qué cubre |
 |---|---|---|---|---|
@@ -334,6 +335,7 @@ Playwright corre con `reducedMotion: 'reduce'`, para que las capturas sean estab
 | Integración | Testcontainers + PostgreSQL con pgvector | 51 | Sí | Migraciones (incluida V7), el filtro de la Agenda en PostgreSQL, indexación, permisos dentro del SQL de la búsqueda, endpoints del asistente (preguntas y fragmentos, con el límite compartido) y [evals de búsqueda](#evals-del-asistente). Necesitan Docker. |
 | Lógica del frontend | Vitest | 254 | Sí | Estilo: el contraste WCAG de cada par de tokens, los toasts (región `aria-live`, salida y reemplazo), los esqueletos (texto para lectores de pantalla), la espera de las animaciones antes de cerrar un diálogo y el panel con altura animada. La navegación (barra fija de 5, maestranza con 4, pantalla actual marcada), los accesos de Inicio según permisos y contadores, el filtro de la Agenda, Equipo (pestañas, organigrama con zoom y en texto, tabla de a quién acudir), la fecha «Rige desde» en Publicar. Las casillas de facultades en Gestión → Usuarios (descripción asociada, guardar, historial), el selector de tipos y destinos filtrado en Publicar, las facultades en las tarjetas del login. Menús y permisos por rol, fechas, redirecciones, cliente HTTP, proxy (incluido el 404 de la ruta de fragmentos, el reenvío de Retry-After y el desbloqueo de áreas en `X-Acceso-Area`), schemas Zod, el chat del asistente, el selector de usuarios de prueba, el cuadro del código de acceso (foco, aria-live, hora de reintento con Retry-After) "Ver otra área" en Mi puesto (sin desbloqueo no se muestra nada, vencimiento, 403 del backend) y Cambiar de área (Mi puesto sin el enlace en las dos vistas, el cuadro del código, error y reintento, 429 con la hora, cancelar, los exentos sin código, y el botón que nunca queda cargando después de un error o de un cambio). |
 | Agente | pytest | 287 | Sí | Tope de búsquedas aplicado por código, 429 con Retry-After sin esperas ni reintentos, respuesta parcial, cortes ante 400, citas validadas, logs y trazas sin texto, el adaptador de Gemini contra un transporte simulado, el contrato con los DTO y mensajes del backend, y una tanda de preguntas contra el backend simulado. Del [servidor MCP](#servidor-mcp): la herramienta con un cliente MCP en memoria, el token (ausente, vencido, mal formado) y adónde viaja, la URL del agente, proxies del entorno con un proxy espía, el bloqueo de `.env` y el proceso real por stdio. Del arranque del agente: la validación de `GEMINI_API_KEY` (limpieza, rechazo y mensajes sin el valor) y el código de salida. |
+| Evals del agente | pytest | 79 | Sí | 29 son los [evals de nivel 1](#evals-del-agente), uno por pregunta: la lógica del agente con un backend y un modelo simulados. Las otras 50 prueban los evals mismos: que un cambio de formato en el archivo de casos de Java falle, el reporte, y el corredor del nivel 2 (límites, cortes, casos no evaluados, fugas) sin red. |
 | Navegador real | Playwright (Chromium) | 18 | No, a mano | Ver el detalle abajo. |
 
 Los escenarios de Playwright:
@@ -350,7 +352,7 @@ Los escenarios de Playwright:
 - **Asistente de la Biblioteca:** pregunta y ve la cita con su PDF, hace dos preguntas seguidas, usa el chat en un celular y comprueba que otro sector no puede abrir ese PDF. Las respuestas del asistente se simulan; los PDF se sirven de verdad.
 - **Movimiento:** con `reduce` no queda ninguna transición ni animación activa en la navegación, las pestañas, la barra de avance, el diálogo y su fondo ni en un plegable. Sin `reduce`, como control, cada una dura lo que marca su token. Ver [Estilo](#estilo).
 
-**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest. Playwright y el nivel 2 de los evals se corren a mano.
+**En CI** ([`ci.yml`](.github/workflows/ci.yml)), cada push a `main` y cada pull request corren `mvn verify` (unitarias, integración con Testcontainers y evals de nivel 1, con su reporte como artifact) y, en el frontend, typecheck, lint, Vitest y build, y en el agente, pytest, que incluye sus evals de nivel 1, también con su reporte como artifact. Playwright y el nivel 2 de los evals, tanto el del asistente como el del agente, se corren a mano.
 
 ## Puesta en marcha local
 
@@ -460,6 +462,7 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 ### Falta para producción
 
 - **Con la JVM en UTC, el listado y el asistente difieren 3 h en la vigencia de los documentos.** Hibernate corre las fechas según la zona horaria de la JVM (por `hibernate.jdbc.time_zone`) y la búsqueda del asistente, que usa JDBC directo, no. Arreglar la persistencia es una fase obligatoria antes del deploy. Hasta entonces, el backend tiene que correr con `TZ=America/Argentina/Buenos_Aires` en el servidor o el contenedor, igual que en CI.
+- Exportar las trazas del agente a una herramienta de observabilidad (por ejemplo Langfuse), con la regla de solo metadata.
 - **El límite de preguntas está en memoria, en cada instancia.** Se reinicia con el backend, y con más de una instancia cada una cuenta por su lado. Para escalar hace falta un contador compartido (por ejemplo, Redis o una tabla en PostgreSQL).
 - **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
 - **El modelo de respaldo, `gemini-3.1-flash-lite`, se apaga el 7/5/2027.** Antes de esa fecha hay que cambiar `GEMINI_MODELO_RESPALDO`.
@@ -575,6 +578,36 @@ Se prueba sin Java, sin red y sin key. `python -m tests.soporte.simulacion` (des
 **Dependencias con hashes.** `agente/requirements-dev.txt` fija versiones exactas con los sha256 que PyPI publica para cada una, para Windows y Linux, y se instala con `--require-hashes`: pip falla si un archivo no coincide o si falta un hash. Se regenera con `scripts/fijar_dependencias.py` (el procedimiento está en su docstring). **httpx2 y la 2.x del SDK de MCP quedan como decisión aparte:** la 2.x reemplaza httpx por httpx2, y Starlette 1.10 ya avisa en los tests que su cliente de pruebas con httpx está deprecado (ese aviso puntual está silenciado en `pyproject.toml`).
 
 **Sin proxies del entorno.** El cliente que lleva el JWT (del agente al backend, y del servidor MCP al agente) no toma `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` ni el proxy del sistema: el token va directo a su destino. En una red con proxy obligatorio, el proxy se tiene que configurar explícito en el cliente HTTP (el parámetro `proxy` de httpx), no por variable de entorno. Hoy no hay una opción para eso.
+
+### Evals del agente
+
+Usan las mismas 29 preguntas que los [evals del asistente](#evals-del-asistente), leídas del archivo de Java sin copiarlo. Si ese archivo cambia de formato (un caso sin categoría o sin resultado esperado, un campo nuevo, un valor desconocido), los evals del agente fallan y dicen en qué caso.
+
+**Nivel 1: la lógica del agente, en CI.** El backend y el modelo son simulados. **No mide el recall ni los permisos**, que ya cubren los evals de Java. Verifica esto:
+
+- la primera búsqueda es la pregunta literal, antes de llamar al modelo;
+- nunca hay más de 2 búsquedas, aunque el modelo insista;
+- no encontrar nada ("No encontré eso") se distingue de chocar con el límite (429, o `parcial` si ya había fragmentos);
+- el 400 por datos de pacientes corta sin llamar al modelo y sin buscar de nuevo;
+- las fuentes salen solo del backend, aunque el modelo invente ids o títulos.
+
+Corre con el resto de las pruebas. El reporte queda en `agente/reportes/evals/nivel1-agente.md`, que no se sube al repositorio. Para correrlo solo, desde `agente/`:
+
+```bash
+python -m pytest tests/evals/test_nivel1.py
+```
+
+**Nivel 2: de punta a punta con Gemini, manual.** Corre los 29 casos con el agente, el backend de la demo y Gemini de verdad. **Gasta cuota y nunca corre en CI:** pide una opción explícita y, además, se niega si está definida la variable `CI`. Necesita la demo levantada y `GEMINI_API_KEY` en el entorno (ver [cómo cargarla](#servidor-mcp), paso 2). No hace falta levantar el agente: corre adentro de la prueba. Desde `agente/`:
+
+```bash
+python -m pytest tests/evals/evals_gemini.py --evals-gemini
+```
+
+- **Qué gasta:** como mucho 55 búsquedas (26 casos con 2 y 3 que corta el detector). De esas, hasta 52 piden un embedding a Gemini. Las llamadas al modelo dependen de cada caso, con un tope de 4. La persona que más gasta es `terapista`, hasta 15 de sus 50 preguntas diarias, compartidas con el chat.
+- **Límite por minuto:** espacia los casos para que cada persona tenga lugar en su ventana. Si igual llega un 429, espera lo que dice `Retry-After` y repite el caso, hasta 3 intentos. El agente sigue sin esperar nunca: espera el que corre los evals.
+- **Cuota agotada:** si se termina el cupo diario de una persona o la cuota de Gemini, la corrida se corta y dice por qué. Si el backend responde 503 también se corta, pero la causa exacta está en el log del backend.
+- **Casos no evaluados:** los que no se pudieron evaluar figuran así en el reporte, sin contarse como fallos.
+- **Resultado:** queda en `docs/evals/resultado-agente-AAAA-MM-DD.md`, con aciertos, fuentes, búsquedas, tokens, latencia y fugas. Otra corrida del mismo día lo reemplaza. Un caso que sale mal no hace fallar la prueba; una fuga de permisos, sí.
 
 ### Servidor MCP
 
@@ -769,7 +802,7 @@ centro-conectado/
     ├── src/agente/                  API, ciclo del agente, cliente del backend, Gemini, trazas
     ├── src/agente/servidor_mcp/     servidor MCP (stdio) con la herramienta preguntar_biblioteca
     ├── scripts/                     fijar_dependencias.py: el lockfile con hashes
-    └── tests/                       pytest · backend simulado, modelos y agente con guion, red local
+    └── tests/                       pytest · backend simulado, modelos y agente con guion, red local · evals/
 ```
 
 ## Hoja de ruta
