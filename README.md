@@ -467,6 +467,7 @@ Entrá con los usuarios de la [tabla de arriba](#puesta-en-marcha-local), todos 
 - **La cuota de Gemini es del proyecto de Google, no de cada usuario.** Todas las preguntas del centro gastan la misma cuota. El límite por usuario la cuida, pero no la reparte.
 - **El modelo de respaldo, `gemini-3.1-flash-lite`, se apaga el 7/5/2027.** Antes de esa fecha hay que cambiar `GEMINI_MODELO_RESPALDO`.
 - **Todavía no se pueden subir PDFs desde la pantalla.** Los PDFs de la demo están en `backend/biblioteca-pdf`. El backend busca el archivo a partir de la `url` del documento guardada en la base (`/docs/<nombre>.pdf`) y nunca a partir de lo que llega en el pedido. Antes de abrirlo, comprueba que el nombre tenga un formato seguro y que la ruta quede dentro de esa carpeta.
+- **El detector de datos de pacientes no cubre el cliente MCP.** Corre en el backend, y el modelo del cliente (por ejemplo Claude Code) ya vio la pregunta antes de que se filtre. No protege contra escribir datos reales en el cliente. Ver [Servidor MCP](#servidor-mcp).
 - **Los enlaces externos no pasan por nuestros permisos.** Si la `url` de un documento apunta a otro sitio, el endpoint del PDF devuelve 404 y la pantalla muestra el enlace aparte. Lo que haya del otro lado lo controla ese sitio, no el sistema. Cuando se puedan subir PDFs, el archivo pasa a una columna `archivo` que escribe solo el sistema, separada de la `url` que carga una persona.
 
 ## Evals del asistente
@@ -708,6 +709,18 @@ cp .mcp.json.example .mcp.json
 El ejemplo usa `agente/.venv/Scripts/python.exe`; en Linux o macOS, cambialo por `agente/.venv/bin/python`. El servidor lee las variables al arrancar: con un token nuevo, reinicialo desde el cliente.
 
 **Si `CENTRO_CONECTADO_JWT` no está definida** cuando se abre el cliente, Claude Code carga igual el servidor MCP y le pasa el texto literal `${CENTRO_CONECTADO_JWT}`. El servidor lo rechaza como token mal formado, sin llamar a ningún servicio. El mensaje dice «no es válido o venció» aunque la causa real sea que falta la variable. Es el comportamiento que se vio en una corrida real con Claude Code: ante ese mensaje, revisá primero que la variable esté definida en la terminal desde la que se abrió el cliente.
+
+#### Corrida real del 28/12/2026
+
+Se hizo a mano, con Claude Code como cliente MCP y Gemini real. No es parte de los tests ni de los evals.
+
+| Usuario | Pregunta | Resultado |
+|---|---|---|
+| `terapista` | ¿Cómo se hace el pase de guardia? | Respondió citando el "Protocolo de pase de guardia" (v2.0), fragmentos 1 y 2. |
+| `terapista` | Una pregunta con un DNI ficticio | En el primer intento, el cliente sacó el DNI por su cuenta y consultó solo la parte general, así que el detector no se ejercitó. Al pedirle que la enviara textual, el backend la rechazó y el cliente no la reformuló. |
+| `kinesio` | ¿Cómo se hace el pase de guardia? | "No encontré eso en los documentos del centro.", sin fuentes. |
+
+**Limitación: el detector no protege lo que se escribe en el cliente.** El detector de datos de pacientes corre en el backend. El servidor MCP manda la pregunta tal cual (no filtra nada por su cuenta) y la escribe el modelo del cliente, así que ese modelo ya vio el texto antes de que el backend lo filtre. La barrera evita que los datos lleguen a Gemini a través del agente, pero no protege contra escribir datos reales en el cliente. Lo único que se le pide al cliente es la descripción de la herramienta ("sin datos de pacientes").
 
 ## Despliegue en producción
 
