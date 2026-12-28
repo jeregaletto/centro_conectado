@@ -18,13 +18,6 @@ jobs:
     name: Backend
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # PALIATIVO, no solución: tapa el desfase entre Hibernate y el JDBC directo. Con hibernate.jdbc.time_zone en
-    # Buenos Aires, Hibernate corre los LocalDateTime según la zona de la JVM y el JDBC directo (la búsqueda del
-    # asistente, los tests) no. Con la JVM en UTC, la del runner, el listado y el asistente difieren 3 h en la
-    # vigencia de los documentos y falla PermisosAsistenteIT. Se saca cuando se arregle la persistencia, fase
-    # obligatoria antes del deploy (fase 6).
-    env:
-      TZ: America/Argentina/Buenos_Aires
     defaults:
       run:
         working-directory: backend

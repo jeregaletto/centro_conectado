@@ -5,13 +5,13 @@ spring:
     default: dev
   jpa:
     open-in-view: false
+    # No fijar hibernate.jdbc.time_zone: las fechas con hora son hora local argentina sin zona (TIMESTAMP) y, con esa
+    # propiedad, Hibernate las corre según la zona de la JVM mientras el JDBC directo (la búsqueda del asistente) no.
+    # Sin ella, las dos zonas de Hibernate se cancelan y se guarda la hora tal cual, con la JVM en cualquier zona sin
+    # horario de verano (ver VigenciaZonaHorariaIT).
     hibernate:
       # Flyway es dueño del esquema (db/migration). Hibernate no crea ni modifica tablas.
       ddl-auto: none
-    properties:
-      hibernate:
-        jdbc:
-          time_zone: America/Argentina/Buenos_Aires
   flyway:
     enabled: true
     # Comunes a los dos motores + las propias de cada uno (V3 usa pgvector en PostgreSQL; en H2 no hay vectores).
