@@ -103,5 +103,14 @@ jobs:
       # setuptools ya viene del lockfile (con hash): sin aislamiento, el build no baja nada sin verificar.
       - run: python -m pip install --no-deps --no-build-isolation -e .
       # Backend y modelo simulados: sin Java, sin red externa y sin key. test_contrato lee los DTO y mensajes de
-      # backend/src, por eso corre en el mismo checkout. Incluye el servidor MCP (en memoria y por stdio).
+      # backend/src, por eso corre en el mismo checkout. Incluye el servidor MCP (en memoria y por stdio) y los evals
+      # del agente de nivel 1 (su lógica, con las preguntas de los evals de Java). El nivel 2, con Gemini, solo a mano.
       - run: python -m pytest
+
+      - name: Subir el reporte de evals nivel 1 del agente
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evals-nivel1-agente
+          path: agente/reportes/evals/nivel1-agente.md
+          if-no-files-found: warn

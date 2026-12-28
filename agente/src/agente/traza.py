@@ -1,8 +1,7 @@
 """Traza de cada pregunta al agente: solo metadatos.
 
 Ids internos, códigos de resultado, modelo, tokens, latencias, similitudes y cantidades. Ningún campo guarda texto:
-ni la pregunta, ni las consultas que propone el modelo, ni los fragmentos, ni la respuesta, ni el JWT. Hoy va al
-log; las trazas de Langfuse van a salir de este mismo objeto.
+ni la pregunta, ni las consultas que propone el modelo, ni los fragmentos, ni la respuesta, ni el JWT. Va al log.
 """
 
 from __future__ import annotations
