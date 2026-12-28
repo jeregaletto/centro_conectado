@@ -526,7 +526,7 @@ mvn test -Dtest=EvalsGemini -Devals.gemini=true -Dsurefire.failIfNoSpecifiedTest
 
 - 28 de 29 casos bien y ninguna fuga de permisos.
 - 21 llamadas al modelo, todas a `gemini-3.5-flash-lite`. Latencia mediana de 1,9 s y máxima de 12,2 s.
-- Falló `lim-02` ("se rompió un andador"). Pasó el umbral el fragmento 1 del documento correcto, pero la sección "Equipos dañados" está en el fragmento 2 (0.577). El modelo dijo, con razón, que no tenía la respuesta. El recall@k del nivel 1 cuenta por documento y no detecta este error.
+- Falló `lim-02` ("se rompió un andador"). Pasó el umbral el fragmento 1 del documento correcto, pero la sección "Equipos dañados" está en el fragmento 2, que no entró en el top-5 (el quinto, de 0.577, fue del Reglamento interno básico). El modelo dijo, con razón, que no tenía la respuesta. El recall@k del nivel 1 cuenta por documento y no detecta este error.
 
 ### Calibración del umbral
 
@@ -609,6 +609,12 @@ python -m pytest tests/evals/evals_gemini.py --evals-gemini
 - **Cuota agotada:** si se termina el cupo diario de una persona o la cuota de Gemini, la corrida se corta y dice por qué. Si el backend responde 503 también se corta, pero la causa exacta está en el log del backend.
 - **Casos no evaluados:** los que no se pudieron evaluar figuran así en el reporte, sin contarse como fallos.
 - **Resultado:** queda en `docs/evals/resultado-agente-AAAA-MM-DD.md`, con aciertos, fuentes, búsquedas, tokens, latencia y fugas. Otra corrida del mismo día lo reemplaza. Un caso que sale mal no hace fallar la prueba; una fuga de permisos, sí.
+
+**Corrida del 28/12/2026** ([resultado completo](docs/evals/resultado-agente-2026-12-28.md)). Es una sola corrida de un modelo no determinista:
+
+- 28 de 29 casos bien, ninguna fuga de permisos y 0 casos sin evaluar.
+- 32 búsquedas y 26 casos con llamada al modelo, casi todos a `gemini-3.5-flash-lite`. Un 503 de ese modelo pasó al respaldo `gemini-3.1-flash-lite` en `perm-03`. Latencia mediana de 2,8 s y máxima de 5,7 s.
+- Falló `lim-02` ("se rompió un andador"), igual que el 13/12. Al modelo solo le llegó el fragmento 1 del documento correcto (0.623). El fragmento que trata los equipos dañados no llegó. No se cambió el umbral, el prompt ni el caso.
 
 ### Servidor MCP
 
